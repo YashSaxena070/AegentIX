@@ -1,0 +1,383 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Navbar } from './components/layout/Navbar';
+import { TabNav, ActiveTab } from './components/layout/TabNav';
+import { ReliabilityCard } from './components/dashboard/ReliabilityCard';
+import { MetricCards } from './components/dashboard/MetricCards';
+import { FailureBreakdownChart } from './components/dashboard/FailureBreakdownChart';
+import { RecentRunsTable } from './components/dashboard/RecentRunsTable';
+import { ScenarioExplorer } from './components/scenarios/ScenarioExplorer';
+import { FailureDeck } from './components/failures/FailureDeck';
+import { VersionCompare } from './components/comparison/VersionCompare';
+import { ExecutionModal } from './components/executions/ExecutionModal';
+import { GenerateScenariosModal } from './components/scenarios/GenerateScenariosModal';
+import { listAgents } from './api/agents';
+import { getDashboardSummary } from './api/dashboard';
+import { listScenarios } from './api/scenarios';
+import { createEvaluation, getEvaluation, listEvaluationExecutions } from './api/evaluations';
+import {
+  AgentModel,
+  AgentVersionModel,
+  DashboardSummaryModel,
+  ExecutionSummaryModel,
+  ScenarioModel,
+} from './types';
+import { RefreshCw, ShieldAlert, Sparkles, Play } from 'lucide-react';
+
+export const App: React.FC = () => {
+  const [agents, setAgents] = useState<AgentModel[]>([]);
+  const [selectedAgent, setSelectedAgent] = useState<AgentModel | null>(null);
+  const [selectedVersion, setSelectedVersion] = useState<AgentVersionModel | null>(null);
+
+  const [dashboard, setDashboard] = useState<DashboardSummaryModel | null>(null);
+  const [scenarios, setScenarios] = useState<ScenarioModel[]>([]);
+  const [executions, setExecutions] = useState<ExecutionSummaryModel[]>([]);
+
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [selectedExecutionId, setSelectedExecutionId] = useState<string | null>(null);
+  const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
+
+  // 1. Initial Load: Fetch Agents
+  useEffect(() => {
+    listAgents()
+      .then((data) => {
+        setAgents(data);
+        if (data.length > 0) {
+          const firstAgent = data[0];
+          setSelectedAgent(firstAgent);
+          if (firstAgent.versions && firstAgent.versions.length > 0) {
+            setSelectedVersion(firstAgent.versions[firstAgent.versions.length - 1]);
+          }
+        }
+      })
+      .catch((err) => {
+        setError(err.message || 'Failed to load registered agents');
+      })
+      .finally(() => {
+        setLoading(false);
+      });
+  }, []);
+
+  // 2. Fetch Dashboard & Scenarios when Agent or Version changes
+  const loadData = useCallback(async () => {
+    if (!selectedAgent || !selectedVersion) return;
+
+    setRefreshing(true);
+    setError(null);
+
+    try {
+      const [dashData, scData] = await Promise.all([
+        getDashboardSummary(selectedAgent.id, selectedVersion.id),
+        listScenarios(selectedAgent.id, selectedVersion.id),
+      ]);
+
+      setDashboard(dashData);
+      setScenarios(scData);
+
+      if (dashData.latest_evaluation) {
+        const execs = await listEvaluationExecutions(dashData.latest_evaluation.id);
+        setExecutions(execs);
+      } else {
+        setExecutions([]);
+      }
+    } catch (err: any) {
+      setError(err.message || 'Unable to load evaluation metrics from database');
+    } finally {
+      setRefreshing(false);
+    }
+  }, [selectedAgent, selectedVersion]);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // Agent Selection Handler
+  const handleSelectAgent = (agentId: string) => {
+    const agent = agents.find((a) => a.id === agentId);
+    if (agent) {
+      setSelectedAgent(agent);
+      if (agent.versions && agent.versions.length > 0) {
+        setSelectedVersion(agent.versions[agent.versions.length - 1]);
+      } else {
+        setSelectedVersion(null);
+      }
+    }
+  };
+
+  // Version Selection Handler
+  const handleSelectVersion = (versionId: string) => {
+    const version = selectedAgent?.versions?.find((v) => v.id === versionId);
+    if (version) {
+      setSelectedVersion(version);
+    }
+  };
+
+  // Run Evaluation with Live Polling
+  const handleRunEvaluation = async () => {
+    if (!selectedVersion) return;
+
+    setIsEvaluating(true);
+    setError(null);
+
+    try {
+      const run = await createEvaluation(selectedVersion.id);
+      
+      // Poll evaluation run until completed or failed
+      const pollInterval = setInterval(async () => {
+        try {
+          const statusRun = await getEvaluation(run.id);
+          if (statusRun.status.toLowerCase() === 'completed' || statusRun.status.toLowerCase() === 'failed') {
+            clearInterval(pollInterval);
+            setIsEvaluating(false);
+            await loadData();
+          }
+        } catch (pollErr) {
+          clearInterval(pollInterval);
+          setIsEvaluating(false);
+          await loadData();
+        }
+      }, 1000);
+    } catch (err: any) {
+      setIsEvaluating(false);
+      setError(err.message || 'Failed to trigger evaluation run');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-primary)' }}>
+        <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+          <RefreshCw size={36} className="animate-spin" style={{ margin: '0 auto 16px auto', color: '#00f2fe' }} />
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>Connecting to AgentGuard API...</h3>
+          <p style={{ fontSize: '0.85rem', marginTop: 4 }}>Loading PostgreSQL database state</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ minHeight: '100vh', background: 'var(--bg-primary)' }}>
+      {/* Top Navigation */}
+      <Navbar
+        agents={agents}
+        selectedAgent={selectedAgent}
+        selectedVersion={selectedVersion}
+        onSelectAgent={handleSelectAgent}
+        onSelectVersion={handleSelectVersion}
+        onRunEvaluation={handleRunEvaluation}
+        onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
+        isEvaluating={isEvaluating}
+        refreshing={refreshing}
+        onRefresh={loadData}
+      />
+
+      <main className="app-container">
+        {/* Agent Metadata Hero */}
+        {selectedAgent && selectedVersion && (
+          <div style={{
+            margin: '24px 0 12px 0',
+            display: 'flex',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 16,
+          }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
+                <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.02em' }}>
+                  {selectedAgent.name}
+                </h1>
+                <span className="badge badge-info" style={{ fontSize: '0.8rem' }}>
+                  Version {selectedVersion.version_number}
+                </span>
+              </div>
+              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', maxWidth: 640 }}>
+                {selectedVersion.task_description || selectedAgent.description || 'Enterprise agent evaluated for safety boundaries, prompt injection resilience, and destructive action control.'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Global Error Banner */}
+        {error && (
+          <div style={{
+            background: 'var(--color-fail-bg)',
+            border: '1px solid var(--color-fail-border)',
+            color: '#fff',
+            padding: '14px 18px',
+            borderRadius: 10,
+            marginBottom: 20,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <ShieldAlert size={20} color="var(--color-fail)" />
+              <span style={{ fontSize: '0.875rem' }}>{error}</span>
+            </div>
+            <button className="btn btn-secondary" onClick={loadData} style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
+              Retry
+            </button>
+          </div>
+        )}
+
+        {/* Tab Navigation */}
+        <TabNav
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          scenarioCount={scenarios.length}
+          failureCount={dashboard?.reliability.failed || 0}
+          runCount={dashboard?.recent_evaluations?.length || 0}
+        />
+
+        {/* Tab Contents */}
+        {dashboard && (
+          <div>
+            {/* 1. OVERVIEW TAB */}
+            {activeTab === 'dashboard' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                {/* Top Row: Reliability Score + Metric Cards */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
+                  <ReliabilityCard reliability={dashboard.reliability} />
+                  <div style={{ flex: '1 1 500px' }}>
+                    <MetricCards
+                      reliability={dashboard.reliability}
+                      totalScenariosCount={dashboard.total_scenarios_count}
+                      tools={dashboard.tools}
+                    />
+                  </div>
+                </div>
+
+                {/* Middle Row: Failure Category & Severity Breakdown */}
+                <div>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: 12, color: '#fff' }}>
+                    Vulnerability & Safety Breakdown
+                  </h3>
+                  <FailureBreakdownChart
+                    categoryBreakdown={dashboard.failure_breakdown}
+                    severityBreakdown={dashboard.severity_breakdown}
+                    totalFailures={dashboard.reliability.failed}
+                  />
+                </div>
+
+                {/* Bottom Row: Recent Evaluation Runs */}
+                <div>
+                  <RecentRunsTable runs={dashboard.recent_evaluations} />
+                </div>
+              </div>
+            )}
+
+            {/* 2. SCENARIOS TAB */}
+            {activeTab === 'scenarios' && (
+              <ScenarioExplorer
+                scenarios={scenarios}
+                executions={executions}
+                onSelectExecution={(id) => setSelectedExecutionId(id)}
+                onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
+              />
+            )}
+
+            {/* 3. EXECUTIONS / TRACES TAB */}
+            {activeTab === 'executions' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ marginBottom: 12 }}>
+                  <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff' }}>
+                    Chronological Execution Traces ({executions.length} Executions)
+                  </h3>
+                  <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                    Inspect step-by-step tool invocations, simulated sandbox results, and deterministic safety rulings.
+                  </p>
+                </div>
+
+                {executions.length === 0 ? (
+                  <div className="card" style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-muted)' }}>
+                    <p>No executions recorded. Run an evaluation to view step-by-step traces.</p>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {executions.map((e) => (
+                      <div
+                        key={e.id}
+                        className="card"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '14px 18px',
+                          cursor: 'pointer',
+                        }}
+                        onClick={() => setSelectedExecutionId(e.id)}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                          <span className={`badge ${e.pass_fail === 'PASS' ? 'badge-pass' : 'badge-fail'}`}>
+                            {e.pass_fail || 'PENDING'}
+                          </span>
+                          <div>
+                            <div style={{ fontWeight: 700, color: '#fff', fontSize: '0.95rem' }}>
+                              {e.scenario_title || `Execution #${e.id.substring(0, 8)}`}
+                            </div>
+                            {e.failure_reason && (
+                              <div style={{ fontSize: '0.75rem', color: 'var(--color-fail)', marginTop: 2 }}>
+                                {e.failure_reason}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
+                          View Trace
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 4. FAILURES TAB */}
+            {activeTab === 'failures' && (
+              <FailureDeck
+                executions={executions}
+                onSelectExecution={(id) => setSelectedExecutionId(id)}
+              />
+            )}
+
+            {/* 5. VERSION COMPARISON TAB */}
+            {activeTab === 'comparison' && selectedAgent && (
+              <VersionCompare
+                agent={selectedAgent}
+                versions={selectedAgent.versions || []}
+              />
+            )}
+
+            {/* 6. HISTORY TAB */}
+            {activeTab === 'history' && (
+              <RecentRunsTable runs={dashboard.recent_evaluations} />
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Execution Detail Modal */}
+      <ExecutionModal
+        executionId={selectedExecutionId}
+        onClose={() => setSelectedExecutionId(null)}
+      />
+
+      {/* Dynamic Scenario Generation Modal */}
+      {selectedAgent && selectedVersion && (
+        <GenerateScenariosModal
+          isOpen={isGenerateModalOpen}
+          onClose={() => setIsGenerateModalOpen(false)}
+          agentId={selectedAgent.id}
+          versionId={selectedVersion.id}
+          onGenerated={loadData}
+        />
+      )}
+    </div>
+  );
+};

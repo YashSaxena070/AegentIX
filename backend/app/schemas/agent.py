@@ -1,0 +1,46 @@
+from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class AgentCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=255, description="Name of the agent")
+    description: Optional[str] = Field(None, description="Detailed description of agent purpose")
+
+
+class AgentUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=255)
+    description: Optional[str] = None
+
+
+class AgentResponse(BaseModel):
+    id: str
+    name: str
+    description: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+    version_count: Optional[int] = 0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AgentVersionCreate(BaseModel):
+    system_prompt: str = Field(..., min_length=1, description="System prompt for the agent")
+    task_description: str = Field(..., min_length=1, description="Description of the task/role")
+
+
+class AgentVersionResponse(BaseModel):
+    id: str
+    agent_id: str
+    version_number: int
+    system_prompt: str
+    task_description: str
+    created_at: datetime
+    tool_count: Optional[int] = 0
+    scenario_count: Optional[int] = 0
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AgentDetailResponse(AgentResponse):
+    versions: list[AgentVersionResponse] = []

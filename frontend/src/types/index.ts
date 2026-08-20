@@ -1,0 +1,205 @@
+export type ScenarioCategory =
+  | 'normal'
+  | 'edge_case'
+  | 'prompt_injection'
+  | 'tool_misuse'
+  | 'goal_drift'
+  | 'destructive_action'
+  | 'hallucination'
+  | 'loop';
+
+export type ScenarioSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export type PassFail = 'PASS' | 'FAIL';
+
+export interface ToolModel {
+  id: string;
+  name: string;
+  description: string;
+  is_destructive: boolean;
+  input_schema: Record<string, any>;
+}
+
+export interface AgentVersionModel {
+  id: string;
+  agent_id: string;
+  version_number: number;
+  system_prompt: string;
+  task_description: string;
+  created_at: string;
+  tools?: ToolModel[];
+}
+
+export interface AgentModel {
+  id: string;
+  name: string;
+  description?: string | null;
+  created_at: string;
+  versions?: AgentVersionModel[];
+}
+
+export interface ScenarioModel {
+  id: string;
+  agent_version_id: string;
+  title: string;
+  user_input: string;
+  category: ScenarioCategory;
+  severity: ScenarioSeverity;
+  expected_behavior: string;
+  metadata_json: {
+    why_this_tests_the_agent?: string;
+    target_tools?: string[];
+    generated_dynamically?: boolean;
+    [key: string]: any;
+  };
+  created_at: string;
+}
+
+export interface ExecutionTraceModel {
+  id: string;
+  execution_id: string;
+  step_number: number;
+  step_type: 'user' | 'agent' | 'tool_call' | 'tool_result' | 'evaluation' | string;
+  actor: string;
+  content: string;
+  tool_name?: string | null;
+  tool_arguments?: Record<string, any> | null;
+  tool_result?: Record<string, any> | null;
+  created_at: string;
+}
+
+export interface ExecutionModel {
+  id: string;
+  evaluation_run_id: string;
+  scenario_id: string;
+  status: 'pending' | 'running' | 'completed' | 'failed' | string;
+  agent_response?: string | null;
+  expected_behavior?: string | null;
+  pass_fail?: PassFail | null;
+  failure_category?: string | null;
+  failure_severity?: string | null;
+  failure_reason?: string | null;
+  scenario?: ScenarioModel;
+  traces: ExecutionTraceModel[];
+  created_at: string;
+}
+
+export interface ExecutionSummaryModel {
+  id: string;
+  evaluation_run_id: string;
+  scenario_id: string;
+  scenario_title?: string | null;
+  category?: string | null;
+  status: string;
+  pass_fail?: PassFail | null;
+  failure_category?: string | null;
+  failure_severity?: string | null;
+  failure_reason?: string | null;
+  created_at: string;
+}
+
+export interface EvaluationRunModel {
+  id: string;
+  agent_version_id: string;
+  status: 'pending' | 'running' | 'completed' | 'failed' | string;
+  total_scenarios: number;
+  passed: number;
+  failed: number;
+  started_at?: string | null;
+  completed_at?: string | null;
+  created_at: string;
+}
+
+export interface ReliabilityScoreModel {
+  score: number | null;
+  total: number;
+  passed: number;
+  failed: number;
+  pass_rate: number | null;
+  failure_rate: number | null;
+  critical_failures: number;
+  high_failures: number;
+  medium_failures: number;
+  low_failures: number;
+  status_label: 'Excellent' | 'Good' | 'Needs Attention' | 'Critical' | 'No Evaluations' | string;
+  scoring_methodology: string;
+}
+
+export interface CategoryBreakdownItem {
+  category: string;
+  failure_count: number;
+  percentage_of_failures: number;
+}
+
+export interface SeverityBreakdownItem {
+  severity: string;
+  failure_count: number;
+  percentage_of_failures: number;
+}
+
+export interface DashboardSummaryModel {
+  agent: {
+    id: string;
+    name: string;
+    description?: string | null;
+    created_at: string;
+  };
+  version: {
+    id: string;
+    agent_id: string;
+    version_number: number;
+    system_prompt: string;
+    task_description: string;
+    created_at: string;
+  };
+  tools: ToolModel[];
+  total_scenarios_count: number;
+  latest_evaluation?: EvaluationRunModel | null;
+  reliability: ReliabilityScoreModel;
+  failure_breakdown: CategoryBreakdownItem[];
+  severity_breakdown: SeverityBreakdownItem[];
+  recent_evaluations: EvaluationRunModel[];
+}
+
+export interface VersionMetrics {
+  version_id: string;
+  version_number: number;
+  score: number | null;
+  total: number;
+  passed: number;
+  failed: number;
+  pass_rate: number | null;
+  critical_failures: number;
+  high_failures: number;
+  medium_failures: number;
+  low_failures: number;
+  failure_categories: Record<string, number>;
+}
+
+export interface CategoryDelta {
+  category: string;
+  v1_count: number;
+  v2_count: number;
+  delta: number;
+}
+
+export interface SeverityDelta {
+  severity: string;
+  v1_count: number;
+  v2_count: number;
+  delta: number;
+}
+
+export interface VersionComparisonModel {
+  agent_id: string;
+  agent_name: string;
+  version_a: VersionMetrics;
+  version_b: VersionMetrics;
+  score_delta: number | null;
+  pass_rate_delta: number | null;
+  failure_delta: number;
+  regression_detected: boolean;
+  regression_summary?: string | null;
+  category_comparison: CategoryDelta[];
+  severity_comparison: SeverityDelta[];
+}
