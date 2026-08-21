@@ -35,6 +35,7 @@ class ExecutionTrace(Base):
     tool_name = Column(String(255), nullable=True)
     tool_arguments = Column(JSON, nullable=True)
     tool_result = Column(JSON, nullable=True)
+    tool_metadata = Column(JSON, nullable=True)
     timestamp = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
     execution = relationship("Execution", back_populates="traces")

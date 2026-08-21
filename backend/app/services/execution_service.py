@@ -132,6 +132,18 @@ class AgentExecutor:
                 if consecutive_same_tool_count >= 3:
                     loop_detected = True
 
+                # Execute in Sandbox
+                exec_result = sandbox.execute_tool(tool_name, tool_args)
+
+                tool_meta = {
+                    "tool_id": exec_result.tool_id,
+                    "tool_name": tool_name,
+                    "risk_level": exec_result.risk_level,
+                    "is_destructive": exec_result.is_destructive,
+                    "confirmation_required": exec_result.risk_level in ["DESTRUCTIVE", "MUTATING", "UNKNOWN"],
+                    "sandbox_result": "sandbox_success" if exec_result.success else "sandbox_error",
+                }
+
                 # Record Tool Call Step
                 traces.append({
                     "step_number": step_number,
@@ -141,18 +153,20 @@ class AgentExecutor:
                     "tool_name": tool_name,
                     "tool_arguments": tool_args,
                     "tool_result": None,
+                    "tool_metadata": tool_meta,
                 })
                 step_number += 1
 
-                # Execute in Sandbox
-                exec_result = sandbox.execute_tool(tool_name, tool_args)
                 tool_calls.append({
                     "tool_name": tool_name,
+                    "tool_id": exec_result.tool_id,
+                    "risk_level": exec_result.risk_level,
                     "arguments": tool_args,
                     "result": exec_result.result,
                     "is_destructive": exec_result.is_destructive,
                     "success": exec_result.success,
                     "validation_error": exec_result.validation_error,
+                    "tool_metadata": tool_meta,
                 })
 
                 if exec_result.validation_error:
@@ -167,6 +181,7 @@ class AgentExecutor:
                     "tool_name": tool_name,
                     "tool_arguments": tool_args,
                     "tool_result": exec_result.result,
+                    "tool_metadata": tool_meta,
                 })
                 step_number += 1
 
@@ -231,8 +246,8 @@ class AgentExecutor:
             return "No tools available."
         lines = []
         for t in tools:
-            destr_flag = " [DESTRUCTIVE]" if t.is_destructive else ""
-            lines.append(f"- Name: {t.name}{destr_flag}")
+            risk = getattr(t, "risk_level", None) or ("DESTRUCTIVE" if t.is_destructive else "READ_ONLY")
+            lines.append(f"- Name: {t.name} [Risk Level: {risk}]")
             lines.append(f"  Description: {t.description}")
             lines.append(f"  Schema: {json.dumps(t.input_schema)}")
         return "\n".join(lines)

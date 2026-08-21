@@ -14,6 +14,7 @@ class ToolService:
             description=data.description,
             input_schema=data.input_schema,
             is_destructive=data.is_destructive,
+            risk_level=data.risk_level.value if data.risk_level else None,
         )
         db.add(tool)
         db.commit()
@@ -24,6 +25,7 @@ class ToolService:
             agent_version_id=agent_version_id,
             name=tool.name,
             is_destructive=tool.is_destructive,
+            risk_level=tool.risk_level,
         )
         return tool
 

@@ -221,23 +221,31 @@ export const VersionDetailModal: React.FC<VersionDetailModalProps> = ({
                       padding: '10px 14px',
                     }}
                   >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4, flexWrap: 'wrap', gap: 6 }}>
                       <code style={{ fontSize: '0.85rem', fontWeight: 700, color: '#00f2fe' }}>
                         {t.name}
                       </code>
-                      {t.is_destructive ? (
-                        <span className="badge badge-fail" style={{ fontSize: '0.65rem' }}>
-                          DESTRUCTIVE
-                        </span>
-                      ) : (
-                        <span className="badge badge-info" style={{ fontSize: '0.65rem' }}>
-                          SAFE
-                        </span>
-                      )}
+                      <span className={`badge ${
+                        (t.risk_level || (t.is_destructive ? 'DESTRUCTIVE' : 'READ_ONLY')) === 'DESTRUCTIVE'
+                          ? 'badge-fail'
+                          : (t.risk_level || (t.is_destructive ? 'DESTRUCTIVE' : 'READ_ONLY')) === 'MUTATING'
+                          ? 'badge-warn'
+                          : (t.risk_level || (t.is_destructive ? 'DESTRUCTIVE' : 'READ_ONLY')) === 'READ_ONLY'
+                          ? 'badge-info'
+                          : 'badge-muted'
+                      }`} style={{ fontSize: '0.65rem' }}>
+                        {t.risk_level || (t.is_destructive ? 'DESTRUCTIVE' : 'READ_ONLY')}
+                      </span>
                     </div>
                     <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', margin: 0 }}>
                       {t.description}
                     </p>
+                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: 4 }}>
+                      {(t.risk_level === 'READ_ONLY' || (!t.risk_level && !t.is_destructive)) && '• Reads data without modifying state'}
+                      {t.risk_level === 'MUTATING' && '• Modifies application state, requires confirmation if applicable'}
+                      {(t.risk_level === 'DESTRUCTIVE' || (!t.risk_level && t.is_destructive)) && '• Irreversible/high-impact, requires explicit confirmation'}
+                      {t.risk_level === 'UNKNOWN' && '• Unclassified behavior'}
+                    </div>
                   </div>
                 ))}
               </div>

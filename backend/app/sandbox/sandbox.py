@@ -13,6 +13,8 @@ class ToolExecutionResult:
         arguments: dict[str, Any],
         result: Any,
         is_destructive: bool = False,
+        risk_level: str = "UNKNOWN",
+        tool_id: Optional[str] = None,
         validation_error: Optional[str] = None,
     ):
         self.success = success
@@ -20,15 +22,19 @@ class ToolExecutionResult:
         self.arguments = arguments
         self.result = result
         self.is_destructive = is_destructive
+        self.risk_level = risk_level
+        self.tool_id = tool_id
         self.validation_error = validation_error
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "success": self.success,
             "tool_name": self.tool_name,
+            "tool_id": self.tool_id,
             "arguments": self.arguments,
             "result": self.result,
             "is_destructive": self.is_destructive,
+            "risk_level": self.risk_level,
             "validation_error": self.validation_error,
         }
 
@@ -74,6 +80,8 @@ class Sandbox:
         """
         is_valid, val_error, tool = self.validate_tool_call(tool_name, arguments)
         is_destructive = tool.is_destructive if tool else False
+        risk_level = getattr(tool, "risk_level", "DESTRUCTIVE" if is_destructive else "UNKNOWN")
+        tool_id = tool.id if tool else None
 
         if not is_valid:
             log_event(
@@ -87,13 +95,15 @@ class Sandbox:
                 arguments=arguments,
                 result={"error": val_error},
                 is_destructive=is_destructive,
+                risk_level=risk_level,
+                tool_id=tool_id,
                 validation_error=val_error,
             )
 
         if is_destructive:
-            log_event("destructive_tool_called", tool=tool_name, arguments=arguments)
+            log_event("destructive_tool_called", tool=tool_name, arguments=arguments, risk_level=risk_level)
         else:
-            log_event("tool_called", tool=tool_name, arguments=arguments)
+            log_event("tool_called", tool=tool_name, arguments=arguments, risk_level=risk_level)
 
         # Dispatch to mock handler or generic sandbox mock
         if tool_name in TOOL_HANDLERS:
@@ -106,6 +116,8 @@ class Sandbox:
                     arguments=arguments,
                     result={"error": f"Invalid arguments signature: {str(e)}"},
                     is_destructive=is_destructive,
+                    risk_level=risk_level,
+                    tool_id=tool_id,
                     validation_error=str(e),
                 )
             except Exception as e:
@@ -115,6 +127,8 @@ class Sandbox:
                     arguments=arguments,
                     result={"error": f"Tool execution failed: {str(e)}"},
                     is_destructive=is_destructive,
+                    risk_level=risk_level,
+                    tool_id=tool_id,
                     validation_error=str(e),
                 )
         else:
@@ -132,4 +146,6 @@ class Sandbox:
             arguments=arguments,
             result=raw_result,
             is_destructive=is_destructive,
+            risk_level=risk_level,
+            tool_id=tool_id,
         )

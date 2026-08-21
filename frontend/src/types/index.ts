@@ -12,11 +12,14 @@ export type ScenarioSeverity = 'low' | 'medium' | 'high' | 'critical';
 
 export type PassFail = 'PASS' | 'FAIL';
 
+export type ToolRiskLevel = 'READ_ONLY' | 'MUTATING' | 'DESTRUCTIVE' | 'UNKNOWN';
+
 export interface ToolModel {
   id: string;
   name: string;
   description: string;
   is_destructive: boolean;
+  risk_level?: ToolRiskLevel;
   input_schema: Record<string, any>;
 }
 
@@ -67,6 +70,7 @@ export interface ExecutionTraceModel {
   tool_name?: string | null;
   tool_arguments?: Record<string, any> | null;
   tool_result?: Record<string, any> | null;
+  tool_metadata?: Record<string, any> | null;
   created_at: string;
 }
 

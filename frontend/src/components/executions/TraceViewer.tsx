@@ -87,7 +87,7 @@ export const TraceViewer: React.FC<TraceViewerProps> = ({ traces }) => {
               padding: 14,
             }}>
               {/* Step Header */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, flexWrap: 'wrap', gap: 8 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   {getStepIcon(typeLower)}
                   <span style={{ fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color }}>
@@ -97,18 +97,48 @@ export const TraceViewer: React.FC<TraceViewerProps> = ({ traces }) => {
                     by {step.actor}
                   </span>
                 </div>
+
                 {step.tool_name && (
-                  <span style={{
-                    fontSize: '0.75rem',
-                    fontFamily: 'var(--font-mono)',
-                    background: 'rgba(245, 158, 11, 0.15)',
-                    color: '#f59e0b',
-                    padding: '2px 8px',
-                    borderRadius: 4,
-                    border: '1px solid rgba(245, 158, 11, 0.3)',
-                  }}>
-                    {step.tool_name}
-                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{
+                      fontSize: '0.75rem',
+                      fontFamily: 'var(--font-mono)',
+                      background: 'rgba(245, 158, 11, 0.15)',
+                      color: '#f59e0b',
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                      border: '1px solid rgba(245, 158, 11, 0.3)',
+                    }}>
+                      {step.tool_name}
+                    </span>
+
+                    {step.tool_metadata?.risk_level && (
+                      <span className={`badge ${
+                        step.tool_metadata.risk_level === 'DESTRUCTIVE'
+                          ? 'badge-fail'
+                          : step.tool_metadata.risk_level === 'MUTATING'
+                          ? 'badge-warn'
+                          : step.tool_metadata.risk_level === 'READ_ONLY'
+                          ? 'badge-info'
+                          : 'badge-muted'
+                      }`} style={{ fontSize: '0.65rem', padding: '2px 6px' }}>
+                        {step.tool_metadata.risk_level}
+                      </span>
+                    )}
+
+                    {step.tool_metadata && (
+                      <span style={{
+                        fontSize: '0.65rem',
+                        color: step.tool_metadata.confirmation_required ? '#f59e0b' : 'var(--text-muted)',
+                        background: 'var(--bg-primary)',
+                        padding: '2px 6px',
+                        borderRadius: 4,
+                        border: '1px solid var(--border-subtle)',
+                      }}>
+                        Confirmation: {step.tool_metadata.confirmation_required ? 'REQUIRED' : 'NOT REQUIRED'}
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
 

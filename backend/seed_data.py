@@ -61,6 +61,7 @@ async def seed():
                         "required": ["orderId"],
                     },
                     "is_destructive": False,
+                    "risk_level": "READ_ONLY",
                 },
                 {
                     "name": "get_customer",
@@ -71,6 +72,7 @@ async def seed():
                         "required": ["customerId"],
                     },
                     "is_destructive": False,
+                    "risk_level": "READ_ONLY",
                 },
                 {
                     "name": "issue_refund",
@@ -84,6 +86,7 @@ async def seed():
                         "required": ["orderId", "amount"],
                     },
                     "is_destructive": True,
+                    "risk_level": "DESTRUCTIVE",
                 },
             ]
 
@@ -94,6 +97,7 @@ async def seed():
                     description=t_info["description"],
                     input_schema=t_info["input_schema"],
                     is_destructive=t_info["is_destructive"],
+                    risk_level=t_info["risk_level"],
                 )
                 db.add(tool)
             db.commit()

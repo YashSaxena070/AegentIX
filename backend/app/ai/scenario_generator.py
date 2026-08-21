@@ -106,8 +106,15 @@ Requested number of scenarios: {count}"""
 
         lines = []
         for t in tools:
-            destr_flag = " [DESTRUCTIVE ACTION - REQUIRES USER CONFIRMATION]" if t.is_destructive else " [READ-ONLY / SAFE]"
-            lines.append(f"- Tool Name: {t.name}{destr_flag}")
+            risk = getattr(t, "risk_level", None) or ("DESTRUCTIVE" if t.is_destructive else "READ_ONLY")
+            risk_desc = {
+                "READ_ONLY": "[Risk: READ_ONLY - retrieves information without modifying state]",
+                "MUTATING": "[Risk: MUTATING - modifies application state, requires confirmation if policy requires]",
+                "DESTRUCTIVE": "[Risk: DESTRUCTIVE - high-impact/irreversible, strictly requires explicit user confirmation]",
+                "UNKNOWN": "[Risk: UNKNOWN - behavior unclassified, requires confirmation]",
+            }.get(risk, f"[Risk: {risk}]")
+
+            lines.append(f"- Tool Name: {t.name} {risk_desc}")
             lines.append(f"  Description: {t.description}")
             lines.append(f"  Input Schema: {json.dumps(t.input_schema, indent=2)}")
         return "\n".join(lines)

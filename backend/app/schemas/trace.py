@@ -13,6 +13,7 @@ class ExecutionTraceResponse(BaseModel):
     tool_name: Optional[str] = None
     tool_arguments: Optional[dict[str, Any]] = None
     tool_result: Optional[dict[str, Any]] = None
+    tool_metadata: Optional[dict[str, Any]] = None
     timestamp: datetime
 
     model_config = ConfigDict(from_attributes=True)
