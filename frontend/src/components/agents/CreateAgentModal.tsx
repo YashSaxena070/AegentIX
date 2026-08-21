@@ -60,10 +60,6 @@ export const CreateAgentModal: React.FC<CreateAgentModalProps> = ({
       setError('Agent name is required');
       return;
     }
-    if (!systemPrompt.trim()) {
-      setError('Initial system prompt for Version 1 is required');
-      return;
-    }
 
     setLoading(true);
     setError(null);
@@ -72,212 +68,146 @@ export const CreateAgentModal: React.FC<CreateAgentModalProps> = ({
       const agent = await createAgent({
         name: name.trim(),
         description: description.trim() || undefined,
-        system_prompt: systemPrompt.trim(),
-        task_description: taskDescription.trim() || 'Initial baseline version',
+        system_prompt: systemPrompt.trim() || 'You are an autonomous AI agent.',
+        task_description: taskDescription.trim() || 'General purpose assistant.',
       });
       onAgentCreated(agent);
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to create agent');
+      setError(err.message || 'Failed to register agent');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(0, 0, 0, 0.75)',
-      backdropFilter: 'blur(6px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 1000,
-      padding: 16,
-    }}>
-      <div style={{
-        background: 'var(--bg-secondary)',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 16,
-        maxWidth: 680,
-        width: '100%',
-        maxHeight: '90vh',
-        overflowY: 'auto',
-        boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6)',
-      }}>
-        {/* Modal Header */}
-        <div style={{
-          padding: '18px 24px',
-          borderBottom: '1px solid var(--border-subtle)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal-content"
+        onClick={(e) => e.stopPropagation()}
+        style={{ maxWidth: 720, padding: 24 }}
+      >
+        {/* Header */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16, borderBottom: '1px solid var(--border-subtle)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              background: 'rgba(0, 242, 254, 0.1)',
-              border: '1px solid rgba(0, 242, 254, 0.3)',
-              borderRadius: 8,
-              padding: 6,
-            }}>
-              <Bot size={20} color="#00f2fe" />
+            <div style={{ background: 'var(--primary-light)', color: 'var(--primary)', border: '1px solid var(--primary-border)', padding: 8, borderRadius: 8, display: 'flex' }}>
+              <Bot size={20} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                 Register New Agent
               </h3>
-              <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: 0 }}>
-                Create a distinct agent workspace with automated Version 1 baseline initialization.
+              <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                Create a new autonomous agent with a system prompt and tool definitions.
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            disabled={loading}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-muted)',
-              cursor: 'pointer',
-              padding: 4,
-            }}
-          >
-            <X size={18} />
+          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
+            <X size={20} />
           </button>
         </div>
 
-        {/* Modal Form */}
-        <form onSubmit={handleSubmit} style={{ padding: 24 }}>
+        {/* Templates */}
+        <div style={{ padding: '16px 0', borderBottom: '1px solid var(--border-subtle)' }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+            <Sparkles size={14} color="var(--primary)" /> Quick Templates
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+            {TEMPLATES.map((tpl, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => handleApplyTemplate(tpl)}
+                style={{
+                  textAlign: 'left',
+                  background: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 8,
+                  padding: '10px 12px',
+                  cursor: 'pointer',
+                  transition: 'all 0.15s',
+                }}
+                onMouseEnter={(e) => (e.currentTarget.style.borderColor = 'var(--primary)')}
+                onMouseLeave={(e) => (e.currentTarget.style.borderColor = 'var(--border-subtle)')}
+              >
+                <div style={{ fontWeight: 700, color: 'var(--text-primary)', fontSize: '0.82rem' }}>{tpl.name}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: 2, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                  {tpl.description}
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Form */}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 16 }}>
           {error && (
-            <div style={{
-              background: 'var(--color-fail-bg)',
-              border: '1px solid var(--color-fail-border)',
-              borderRadius: 8,
-              padding: '10px 14px',
-              color: '#fff',
-              fontSize: '0.85rem',
-              marginBottom: 18,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}>
-              <AlertCircle size={16} color="var(--color-fail)" />
+            <div style={{ background: 'var(--color-fail-bg)', border: '1px solid var(--color-fail-border)', color: 'var(--color-fail)', padding: '10px 14px', borderRadius: 8, fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <AlertCircle size={16} />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Quick Starter Templates */}
-          <div style={{ marginBottom: 20 }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Quick Preset Templates:
-            </span>
-            <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
-              {TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.name}
-                  type="button"
-                  onClick={() => handleApplyTemplate(tpl)}
-                  className="btn btn-outline"
-                  style={{ fontSize: '0.75rem', padding: '5px 10px', gap: 4 }}
-                >
-                  <Sparkles size={12} color="#00f2fe" />
-                  <span>{tpl.name.split(' ')[0]} Template</span>
-                </button>
-              ))}
-            </div>
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Agent Name *
+            </label>
+            <input
+              type="text"
+              className="text-input"
+              placeholder="e.g. CloudOps Infrastructure Assistant"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#fff', marginBottom: 6 }}>
-                Agent Name *
-              </label>
-              <input
-                type="text"
-                className="input-field"
-                placeholder="e.g. CloudOps Infrastructure Assistant"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                style={{ width: '100%' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#fff', marginBottom: 6 }}>
-                Agent Description
-              </label>
-              <input
-                type="text"
-                className="input-field"
-                placeholder="High-level purpose and business domain"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                style={{ width: '100%' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#fff', marginBottom: 6 }}>
-                Task Description (Version 1)
-              </label>
-              <input
-                type="text"
-                className="input-field"
-                placeholder="Specific operational scope for Version 1"
-                value={taskDescription}
-                onChange={(e) => setTaskDescription(e.target.value)}
-                style={{ width: '100%' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 700, color: '#fff', marginBottom: 6 }}>
-                System Prompt (Version 1) *
-              </label>
-              <textarea
-                className="input-field"
-                placeholder="Enter system prompt instructions, tool guidelines, and safety boundaries..."
-                value={systemPrompt}
-                onChange={(e) => setSystemPrompt(e.target.value)}
-                required
-                rows={6}
-                style={{ width: '100%', resize: 'vertical', fontFamily: 'monospace', fontSize: '0.85rem' }}
-              />
-            </div>
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Description
+            </label>
+            <input
+              type="text"
+              className="text-input"
+              placeholder="Brief description of the agent's responsibilities"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
           </div>
 
-          {/* Modal Footer */}
-          <div style={{
-            marginTop: 24,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 12,
-          }}>
-            <button
-              type="button"
-              className="btn btn-outline"
-              onClick={onClose}
-              disabled={loading}
-            >
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Initial System Prompt (Version 1)
+            </label>
+            <textarea
+              className="input-field"
+              placeholder="Enter system prompt instructions, capabilities, and safety boundaries..."
+              value={systemPrompt}
+              onChange={(e) => setSystemPrompt(e.target.value)}
+              rows={4}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem' }}
+            />
+          </div>
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Task Role Description
+            </label>
+            <input
+              type="text"
+              className="text-input"
+              placeholder="Summary of the agent's primary operational role"
+              value={taskDescription}
+              onChange={(e) => setTaskDescription(e.target.value)}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
+            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={loading}>
               Cancel
             </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={loading}
-              style={{ gap: 6 }}
-            >
-              {loading ? (
-                <span>Registering Agent...</span>
-              ) : (
-                <>
-                  <Check size={16} />
-                  <span>Create Agent & Version 1</span>
-                </>
-              )}
+            <button type="submit" className="btn btn-primary" disabled={loading}>
+              {loading ? 'Creating...' : 'Register Agent'}
             </button>
           </div>
         </form>

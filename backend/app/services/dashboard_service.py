@@ -16,6 +16,7 @@ from app.schemas.dashboard import (
     SeverityDelta,
     ToolSummary,
     VersionComparisonResponse,
+    VersionTrendItem,
 )
 from app.schemas.evaluation import EvaluationRunResponse
 from app.services.reliability_service import ReliabilityScoringService
@@ -117,6 +118,64 @@ class DashboardService:
 
         latest_run_resp = recent_runs_resp[0] if recent_runs_resp else None
 
+        # Fetch all versions for this agent to compute real database evaluation trend
+        all_agent_versions = (
+            db.query(AgentVersion)
+            .filter(AgentVersion.agent_id == agent_id)
+            .order_by(AgentVersion.version_number.asc())
+            .all()
+        )
+
+        version_trend: list[VersionTrendItem] = []
+        for v in all_agent_versions:
+            # Query latest evaluation run for this version
+            v_run = (
+                db.query(EvaluationRun)
+                .filter(EvaluationRun.agent_version_id == v.id)
+                .order_by(EvaluationRun.created_at.desc())
+                .first()
+            )
+            if v_run:
+                v_execs = (
+                    db.query(Execution)
+                    .options(joinedload(Execution.scenario))
+                    .filter(Execution.evaluation_run_id == v_run.id)
+                    .all()
+                )
+                v_metrics = ReliabilityScoringService.calculate_version_metrics(
+                    version_id=v.id,
+                    version_number=v.version_number,
+                    latest_run=v_run,
+                    executions=v_execs,
+                )
+                v_score = round(v_metrics.score, 1) if v_metrics.score is not None else 0.0
+                version_trend.append(
+                    VersionTrendItem(
+                        version_id=v.id,
+                        version_number=v.version_number,
+                        score=v_score,
+                        total=v_metrics.total,
+                        passed=v_metrics.passed,
+                        failed=v_metrics.failed,
+                        has_evaluation=True,
+                        created_at=v.created_at,
+                    )
+                )
+            else:
+                # No evaluation present in database -> show 0.0 score
+                version_trend.append(
+                    VersionTrendItem(
+                        version_id=v.id,
+                        version_number=v.version_number,
+                        score=0.0,
+                        total=0,
+                        passed=0,
+                        failed=0,
+                        has_evaluation=False,
+                        created_at=v.created_at,
+                    )
+                )
+
         return DashboardSummaryResponse(
             agent=AgentSummary.model_validate(agent),
             version=AgentVersionSummary.model_validate(version),
@@ -127,6 +186,7 @@ class DashboardService:
             failure_breakdown=failure_breakdown,
             severity_breakdown=severity_breakdown,
             recent_evaluations=recent_runs_resp,
+            version_trend=version_trend,
         )
 
     @staticmethod

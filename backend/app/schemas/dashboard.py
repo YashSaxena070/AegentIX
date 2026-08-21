@@ -61,6 +61,17 @@ class ToolSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class VersionTrendItem(BaseModel):
+    version_id: str
+    version_number: int
+    score: float = 0.0
+    total: int = 0
+    passed: int = 0
+    failed: int = 0
+    has_evaluation: bool = False
+    created_at: datetime
+
+
 class DashboardSummaryResponse(BaseModel):
     agent: AgentSummary
     version: AgentVersionSummary
@@ -71,6 +82,7 @@ class DashboardSummaryResponse(BaseModel):
     failure_breakdown: list[CategoryBreakdownItem] = Field(default_factory=list)
     severity_breakdown: list[SeverityBreakdownItem] = Field(default_factory=list)
     recent_evaluations: list[EvaluationRunResponse] = Field(default_factory=list)
+    version_trend: list[VersionTrendItem] = Field(default_factory=list)
 
 
 class VersionMetrics(BaseModel):

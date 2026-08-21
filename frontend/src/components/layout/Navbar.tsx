@@ -50,17 +50,17 @@ export const Navbar: React.FC<NavbarProps> = ({
       }}>
         {/* Brand Logo */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div style={{
-            background: 'linear-gradient(135deg, #00f2fe 0%, #4facfe 100%)',
-            padding: 8,
-            borderRadius: 10,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: '0 0 16px var(--cyan-glow)',
-          }}>
-            <Shield size={22} color="#04111d" strokeWidth={2.5} />
-          </div>
+          <img
+            src="/logo.png"
+            alt="Aegentix Logo"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              objectFit: 'contain',
+              boxShadow: '0 2px 10px rgba(125, 211, 252, 0.25)',
+            }}
+          />
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#fff' }}>

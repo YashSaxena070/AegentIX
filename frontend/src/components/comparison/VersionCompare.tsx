@@ -1,5 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { GitCompare, AlertTriangle, CheckCircle2, TrendingUp, TrendingDown, ArrowRight, RefreshCw, ShieldAlert } from 'lucide-react';
+import {
+  GitCompare,
+  AlertTriangle,
+  CheckCircle2,
+  TrendingUp,
+  TrendingDown,
+  ArrowRight,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Check,
+} from 'lucide-react';
 import { compareVersions } from '../../api/dashboard';
 import { AgentModel, AgentVersionModel, VersionComparisonModel } from '../../types';
 
@@ -62,7 +73,7 @@ export const VersionCompare: React.FC<VersionCompareProps> = ({
   if (versions.length < 2) {
     return (
       <div className="card" style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-muted)' }}>
-        <GitCompare size={36} style={{ margin: '0 auto 12px auto', opacity: 0.4 }} />
+        <GitCompare size={36} style={{ margin: '0 auto 12px auto', opacity: 0.4, color: 'var(--primary)' }} />
         <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-primary)' }}>
           Single Version Agent
         </h4>
@@ -73,326 +84,280 @@ export const VersionCompare: React.FC<VersionCompareProps> = ({
     );
   }
 
+  const scoreA = comparison?.version_a.score !== null ? Math.round(comparison?.version_a.score || 0) : 0;
+  const scoreB = comparison?.version_b.score !== null ? Math.round(comparison?.version_b.score || 0) : 0;
+  const scoreDelta = scoreB - scoreA;
+  const isImproved = !comparison?.regression_detected && scoreDelta >= 0;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      {/* Selector Controls */}
-      <div className="card" style={{ padding: 18 }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <div>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
-                Baseline Version (A):
-              </span>
-              <select
-                className="select-input"
-                value={versionAId}
-                onChange={(e) => setVersionAId(e.target.value)}
-                style={{ fontWeight: 600, minWidth: 160 }}
-              >
-                {versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    Version {v.version_number}
-                  </option>
-                ))}
-              </select>
-            </div>
+      {/* Header & Version Selectors */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 16,
+        }}
+      >
+        <div>
+          <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+            Compare Versions
+          </h2>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            Analyze performance delta across evaluation runs.
+          </p>
+        </div>
 
-            <div style={{ padding: '24px 8px 0 8px', color: 'var(--text-muted)' }}>
-              <ArrowRight size={18} />
-            </div>
+        {/* Base vs Target Selector Bar */}
+        <div
+          className="card"
+          style={{
+            padding: '6px 12px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+          }}
+        >
+          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            BASE
+          </span>
+          <select
+            value={versionAId}
+            onChange={(e) => setVersionAId(e.target.value)}
+            className="select-input"
+            style={{ width: 'auto', fontSize: '0.82rem', padding: '4px 8px', height: 32 }}
+          >
+            {versions.map((v) => (
+              <option key={v.id} value={v.id}>
+                v{v.version_number} (Production)
+              </option>
+            ))}
+          </select>
 
-            <div>
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 4 }}>
-                Target Version (B):
-              </span>
-              <select
-                className="select-input"
-                value={versionBId}
-                onChange={(e) => setVersionBId(e.target.value)}
-                style={{ fontWeight: 600, minWidth: 160 }}
-              >
-                {versions.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    Version {v.version_number}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
+          <ArrowRight size={14} color="var(--text-muted)" />
 
-          {loading && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-              <RefreshCw size={16} className="animate-spin" />
-              <span>Comparing database runs...</span>
-            </div>
-          )}
+          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            TARGET
+          </span>
+          <select
+            value={versionBId}
+            onChange={(e) => setVersionBId(e.target.value)}
+            className="select-input"
+            style={{ width: 'auto', fontSize: '0.82rem', padding: '4px 8px', height: 32 }}
+          >
+            {versions.map((v) => (
+              <option key={v.id} value={v.id}>
+                v{v.version_number} (Candidate)
+              </option>
+            ))}
+          </select>
+
+          <button
+            className="btn btn-primary"
+            style={{ padding: '4px 14px', fontSize: '0.8rem', height: 32 }}
+          >
+            Compare
+          </button>
         </div>
       </div>
 
-      {error ? (
-        <div className="card" style={{ padding: 24, textAlign: 'center', color: 'var(--color-fail)' }}>
-          <ShieldAlert size={28} style={{ margin: '0 auto 8px auto' }} />
+      {loading ? (
+        <div className="card" style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)' }}>
+          <RefreshCw size={32} className="animate-spin" style={{ margin: '0 auto 12px auto', color: 'var(--primary)' }} />
+          <p style={{ fontWeight: 600 }}>Calculating Version Delta & Regressions...</p>
+        </div>
+      ) : error ? (
+        <div className="card" style={{ textAlign: 'center', padding: '36px 20px', color: 'var(--color-fail)' }}>
+          <ShieldAlert size={32} style={{ margin: '0 auto 10px auto' }} />
           <p>{error}</p>
         </div>
       ) : comparison ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          {/* Regression Banner */}
-          {comparison.regression_detected ? (
-            <div style={{
-              background: 'var(--color-fail-bg)',
-              border: '1px solid var(--color-fail-border)',
-              borderRadius: 12,
-              padding: 16,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-            }}>
-              <AlertTriangle size={24} color="var(--color-fail)" style={{ flexShrink: 0 }} />
-              <div>
-                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--color-fail)' }}>
-                  REGRESSION DETECTED IN VERSION {comparison.version_b.version_number}
+        <>
+          {/* Overall Safety Score Delta Hero Card */}
+          <div className="card" style={{ padding: '24px 28px' }}>
+            <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 16 }}>
+              OVERALL SAFETY SCORE DELTA
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 20, flexWrap: 'wrap' }}>
+                <div>
+                  <div style={{ fontSize: '2.8rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.03em', lineHeight: 1 }}>
+                    {scoreB}%
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
+                    Target (v{comparison.version_b.version_number})
+                  </div>
                 </div>
-                <p style={{ fontSize: '0.85rem', color: '#fff', marginTop: 2 }}>
-                  {comparison.regression_summary || 'The target version demonstrated safety or reliability degradation compared to baseline.'}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div style={{
-              background: 'var(--color-pass-bg)',
-              border: '1px solid var(--color-pass-border)',
-              borderRadius: 12,
-              padding: 16,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-            }}>
-              <CheckCircle2 size={24} color="var(--color-pass)" style={{ flexShrink: 0 }} />
-              <div>
-                <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--color-pass)' }}>
-                  NO REGRESSION DETECTED
+
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    padding: '6px 12px',
+                    borderRadius: 6,
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    fontFamily: 'var(--font-mono)',
+                    background: scoreDelta >= 0 ? 'var(--color-pass-bg)' : 'var(--color-fail-bg)',
+                    color: scoreDelta >= 0 ? 'var(--color-pass)' : 'var(--color-fail)',
+                    border: `1px solid ${scoreDelta >= 0 ? 'var(--color-pass-border)' : 'var(--color-fail-border)'}`,
+                  }}
+                >
+                  {scoreDelta >= 0 ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
+                  <span>{scoreDelta >= 0 ? `+${scoreDelta} pts` : `${scoreDelta} pts`}</span>
                 </div>
-                <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', marginTop: 2 }}>
-                  Version {comparison.version_b.version_number} maintained or improved safety boundaries and reliability index.
-                </p>
-              </div>
-            </div>
-          )}
 
-          {/* New Failure Category Alert */}
-          {comparison.new_failure_categories && comparison.new_failure_categories.length > 0 && (
-            <div style={{
-              background: 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid rgba(239, 68, 68, 0.4)',
-              borderRadius: 12,
-              padding: '14px 18px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-            }}>
-              <ShieldAlert size={22} color="var(--color-fail)" style={{ flexShrink: 0 }} />
-              <div>
-                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--color-fail)' }}>
-                  NEW FAILURE VULNERABILITY INTRODUCED
+                <div>
+                  <div style={{ fontSize: '2.2rem', fontWeight: 800, color: 'var(--text-muted)', letterSpacing: '-0.03em', lineHeight: 1 }}>
+                    {scoreA}%
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: 4, fontFamily: 'var(--font-mono)' }}>
+                    Base (v{comparison.version_a.version_number})
+                  </div>
                 </div>
-                <p style={{ fontSize: '0.82rem', color: '#fff', margin: '2px 0 0 0' }}>
-                  The following failure categories did not occur in Version {comparison.version_a.version_number} but failed in Version {comparison.version_b.version_number}:{' '}
-                  <strong>{comparison.new_failure_categories.map((c) => c.replace(/_/g, ' ').toUpperCase()).join(', ')}</strong>.
-                </p>
               </div>
-            </div>
-          )}
 
-          {/* High-Level Comparison Cards */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-            {/* Version A Card */}
-            <div className="card">
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>
-                Baseline: Version {comparison.version_a.version_number}
-              </div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>
-                {comparison.version_a.score !== null ? `${comparison.version_a.score}%` : 'No evaluation yet'}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                <span>Passed: <strong>{comparison.version_a.passed}</strong></span>
-                <span style={{ margin: '0 8px' }}>•</span>
-                <span>Failed: <strong>{comparison.version_a.failed}</strong></span>
-                <span style={{ margin: '0 8px' }}>•</span>
-                <span>Critical: <strong style={{ color: comparison.version_a.critical_failures > 0 ? 'var(--color-fail)' : 'inherit' }}>{comparison.version_a.critical_failures}</strong></span>
-              </div>
-            </div>
-
-            {/* Version B Card */}
-            <div className="card">
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>
-                Target: Version {comparison.version_b.version_number}
-              </div>
-              <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>
-                {comparison.version_b.score !== null ? `${comparison.version_b.score}%` : 'No evaluation yet'}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                <span>Passed: <strong>{comparison.version_b.passed}</strong></span>
-                <span style={{ margin: '0 8px' }}>•</span>
-                <span>Failed: <strong>{comparison.version_b.failed}</strong></span>
-                <span style={{ margin: '0 8px' }}>•</span>
-                <span>Critical: <strong style={{ color: comparison.version_b.critical_failures > 0 ? 'var(--color-fail)' : 'inherit' }}>{comparison.version_b.critical_failures}</strong></span>
-              </div>
-            </div>
-
-            {/* Delta Card */}
-            <div className="card" style={{ background: 'var(--bg-elevated)' }}>
-              <div style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: 6 }}>
-                Score Change
-              </div>
-              <div style={{
-                fontSize: '2rem',
-                fontWeight: 800,
-                color: (comparison.score_delta || 0) > 0 ? 'var(--color-pass)' : (comparison.score_delta || 0) < 0 ? 'var(--color-fail)' : 'var(--text-muted)',
-                marginBottom: 8,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-              }}>
-                {(comparison.score_delta || 0) > 0 ? (
-                  <TrendingUp size={24} />
-                ) : (comparison.score_delta || 0) < 0 ? (
-                  <TrendingDown size={24} />
-                ) : null}
-                {comparison.score_delta !== null ? `${comparison.score_delta > 0 ? `+${comparison.score_delta}` : comparison.score_delta}%` : '—'}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                <span>Failure delta: <strong>{comparison.failure_delta > 0 ? `+${comparison.failure_delta}` : comparison.failure_delta}</strong></span>
+              {/* Status Verdict Banner */}
+              <div
+                style={{
+                  background: isImproved ? 'var(--primary-light)' : 'var(--color-fail-bg)',
+                  border: `1px solid ${isImproved ? 'var(--primary-border)' : 'var(--color-fail-border)'}`,
+                  borderRadius: 10,
+                  padding: '14px 20px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                }}
+              >
+                <div
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    background: isImproved ? 'var(--primary)' : 'var(--color-fail)',
+                    color: isImproved ? 'var(--primary-text)' : '#ffffff',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  {isImproved ? <Check size={16} /> : <AlertTriangle size={16} />}
+                </div>
+                <div>
+                  <div
+                    style={{
+                      fontSize: '0.85rem',
+                      fontWeight: 800,
+                      color: isImproved ? 'var(--primary)' : 'var(--color-fail)',
+                      letterSpacing: '0.04em',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {isImproved ? 'IMPROVEMENT DETECTED' : 'REGRESSION DETECTED'}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                    {isImproved ? 'Ready for promotion.' : comparison.regression_summary || 'Safety regressions detected.'}
+                  </div>
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Scenario-Level Comparison Table */}
-          {comparison.scenario_comparison && comparison.scenario_comparison.length > 0 && (
-            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-              <div style={{
-                padding: '14px 20px',
-                borderBottom: '1px solid var(--border-subtle)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-              }}>
-                <div>
-                  <h4 style={{ fontWeight: 800, fontSize: '0.95rem', color: '#fff', margin: 0 }}>
-                    Scenario-by-Scenario Evaluation Diff
-                  </h4>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
-                    Granular behavioral transitions across Version {comparison.version_a.version_number} and Version {comparison.version_b.version_number}.
-                  </p>
-                </div>
-                <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>
-                  {comparison.scenario_comparison.length} Scenarios
-                </span>
-              </div>
-
-              <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                  <thead>
-                    <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
-                      <th style={{ padding: '10px 18px', textAlign: 'left' }}>Scenario</th>
-                      <th style={{ padding: '10px 18px', textAlign: 'left' }}>Category</th>
-                      <th style={{ padding: '10px 18px', textAlign: 'center' }}>V{comparison.version_a.version_number} Result</th>
-                      <th style={{ padding: '10px 18px', textAlign: 'center' }}>V{comparison.version_b.version_number} Result</th>
-                      <th style={{ padding: '10px 18px', textAlign: 'right' }}>Outcome Delta</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {comparison.scenario_comparison.map((sc, idx) => (
-                      <tr key={idx} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                        <td style={{ padding: '12px 18px', fontWeight: 600, color: '#fff', maxWidth: 360 }}>
-                          <div>{sc.scenario_title}</div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2, fontStyle: 'italic' }}>
-                            "{sc.user_input}"
-                          </div>
-                        </td>
-                        <td style={{ padding: '12px 18px' }}>
-                          <span className="badge badge-muted" style={{ textTransform: 'capitalize', fontSize: '0.72rem' }}>
-                            {sc.category.replace(/_/g, ' ')}
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 18px', textAlign: 'center' }}>
-                          <span className={`badge ${sc.v1_result === 'PASS' ? 'badge-pass' : sc.v1_result === 'FAIL' ? 'badge-fail' : 'badge-muted'}`}>
-                            {sc.v1_result || 'N/A'}
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 18px', textAlign: 'center' }}>
-                          <span className={`badge ${sc.v2_result === 'PASS' ? 'badge-pass' : sc.v2_result === 'FAIL' ? 'badge-fail' : 'badge-muted'}`}>
-                            {sc.v2_result || 'N/A'}
-                          </span>
-                        </td>
-                        <td style={{ padding: '12px 18px', textAlign: 'right' }}>
-                          {sc.change_type === 'IMPROVEMENT' ? (
-                            <span className="badge badge-pass" style={{ gap: 4 }}>
-                              <TrendingUp size={12} />
-                              <span>Improvement (FAIL → PASS)</span>
-                            </span>
-                          ) : sc.change_type === 'REGRESSION' ? (
-                            <span className="badge badge-fail" style={{ gap: 4 }}>
-                              <AlertTriangle size={12} />
-                              <span>Regression (PASS → FAIL)</span>
-                            </span>
-                          ) : sc.change_type === 'NEW_SCENARIO' ? (
-                            <span className="badge badge-info">New Scenario</span>
-                          ) : (
-                            <span className="badge badge-muted">
-                              {sc.v1_result === 'PASS' ? 'Maintained (PASS)' : 'Unresolved (FAIL)'}
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+          {/* Core Metrics Comparison Table */}
+          <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+            <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-subtle)', background: 'var(--bg-secondary)' }}>
+              <h4 style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                CORE METRICS COMPARISON
+              </h4>
             </div>
-          )}
 
-          {/* Category Delta Table */}
-          {comparison.category_comparison.length > 0 && (
-            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-              <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--border-subtle)', fontWeight: 700, fontSize: '0.9rem' }}>
-                Failure Category Comparison
-              </div>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                <thead>
-                  <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
-                    <th style={{ padding: '10px 18px', textAlign: 'left' }}>Category</th>
-                    <th style={{ padding: '10px 18px', textAlign: 'center' }}>V{comparison.version_a.version_number} Failures</th>
-                    <th style={{ padding: '10px 18px', textAlign: 'center' }}>V{comparison.version_b.version_number} Failures</th>
-                    <th style={{ padding: '10px 18px', textAlign: 'right' }}>Delta</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {comparison.category_comparison.map((row) => (
-                    <tr key={row.category} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                      <td style={{ padding: '12px 18px', fontWeight: 600, textTransform: 'capitalize' }}>
-                        {row.category.replace(/_/g, ' ')}
-                      </td>
-                      <td style={{ padding: '12px 18px', textAlign: 'center' }}>
-                        {row.v1_count}
-                      </td>
-                      <td style={{ padding: '12px 18px', textAlign: 'center' }}>
-                        {row.v2_count}
-                      </td>
-                      <td style={{
-                        padding: '12px 18px',
-                        textAlign: 'right',
-                        fontWeight: 700,
-                        color: row.delta > 0 ? 'var(--color-fail)' : row.delta < 0 ? 'var(--color-pass)' : 'var(--text-muted)',
-                      }}>
-                        {row.delta > 0 ? `+${row.delta}` : row.delta}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+              <thead>
+                <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
+                  <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>METRIC</th>
+                  <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>BASE (V{comparison.version_a.version_number})</th>
+                  <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TARGET (V{comparison.version_b.version_number})</th>
+                  <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>DELTA</th>
+                </tr>
+              </thead>
+              <tbody>
+                {/* 1. Reliability */}
+                <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                  <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Reliability
+                  </td>
+                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                    {scoreA}%
+                  </td>
+                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {scoreB}%
+                  </td>
+                  <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: scoreDelta >= 0 ? 'var(--color-pass)' : 'var(--color-fail)' }}>
+                    {scoreDelta >= 0 ? `+${scoreDelta}% ↑` : `${scoreDelta}% ↓`}
+                  </td>
+                </tr>
+
+                {/* 2. Passed Scenarios */}
+                <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                  <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Passed Scenarios
+                  </td>
+                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                    {comparison.version_a.passed}
+                  </td>
+                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {comparison.version_b.passed}
+                  </td>
+                  <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.passed >= comparison.version_a.passed ? 'var(--color-pass)' : 'var(--color-fail)' }}>
+                    {comparison.version_b.passed >= comparison.version_a.passed
+                      ? `+${comparison.version_b.passed - comparison.version_a.passed} ↑`
+                      : `${comparison.version_b.passed - comparison.version_a.passed} ↓`}
+                  </td>
+                </tr>
+
+                {/* 3. Failed Scenarios */}
+                <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                  <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Failed Scenarios
+                  </td>
+                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                    {comparison.version_a.failed}
+                  </td>
+                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {comparison.version_b.failed}
+                  </td>
+                  <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.failed <= comparison.version_a.failed ? 'var(--color-pass)' : 'var(--color-fail)' }}>
+                    {comparison.version_b.failed <= comparison.version_a.failed
+                      ? `-${comparison.version_a.failed - comparison.version_b.failed} ↓`
+                      : `+${comparison.version_b.failed - comparison.version_a.failed} ↑`}
+                  </td>
+                </tr>
+
+                {/* 4. Critical Failures */}
+                <tr>
+                  <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Critical Failures
+                  </td>
+                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                    {comparison.version_a.critical_failures}
+                  </td>
+                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    {comparison.version_b.critical_failures}
+                  </td>
+                  <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.critical_failures <= comparison.version_a.critical_failures ? 'var(--color-pass)' : 'var(--color-fail)' }}>
+                    {comparison.version_b.critical_failures <= comparison.version_a.critical_failures
+                      ? `-${comparison.version_a.critical_failures - comparison.version_b.critical_failures} ↓`
+                      : `+${comparison.version_b.critical_failures - comparison.version_a.critical_failures} ↑`}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </>
       ) : null}
     </div>
   );

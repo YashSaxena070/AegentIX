@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Layers, Plus, Eye, Play, Copy, GitCompare, Calendar, Wrench, Compass, ShieldCheck, Check } from 'lucide-react';
+import { Layers, Plus, Eye, Play, Copy, GitCompare, Calendar, Wrench, Compass, Check } from 'lucide-react';
 import { AgentModel, AgentVersionModel } from '../../types';
 import { VersionDetailModal } from './VersionDetailModal';
 import { CreateVersionModal } from './CreateVersionModal';
@@ -35,19 +35,34 @@ export const VersionList: React.FC<VersionListProps> = ({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Top Header & Actions */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: 16,
-      }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 16,
+        }}
+      >
         <div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Layers size={20} color="#00f2fe" />
-            <span>Agent Versions ({versions.length})</span>
+          <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8, letterSpacing: '-0.02em' }}>
+            <span>Agent Versions</span>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.75rem',
+                padding: '2px 8px',
+                borderRadius: 12,
+                background: 'var(--primary-light)',
+                color: 'var(--primary)',
+                fontWeight: 700,
+                border: '1px solid var(--primary-border)',
+              }}
+            >
+              {versions.length}
+            </span>
           </h2>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: 2 }}>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 2 }}>
             Manage immutable system prompts, tool bindings, and version lineages for <strong>{agent.name}</strong>.
           </p>
         </div>
@@ -55,7 +70,7 @@ export const VersionList: React.FC<VersionListProps> = ({
         <button
           className="btn btn-primary"
           onClick={() => handleOpenCreate()}
-          style={{ padding: '8px 16px', gap: 8 }}
+          style={{ gap: 6 }}
         >
           <Plus size={16} />
           <span>Create New Version</span>
@@ -65,8 +80,8 @@ export const VersionList: React.FC<VersionListProps> = ({
       {/* Version Cards Grid */}
       {versions.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)' }}>
-          <Layers size={40} style={{ margin: '0 auto 16px auto', color: '#00f2fe', opacity: 0.8 }} />
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: '#fff', marginBottom: 6 }}>
+          <Layers size={40} style={{ margin: '0 auto 16px auto', color: 'var(--primary)', opacity: 0.8 }} />
+          <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>
             No Versions Registered
           </h3>
           <p style={{ fontSize: '0.85rem', maxWidth: 460, margin: '0 auto 18px auto' }}>
@@ -77,7 +92,7 @@ export const VersionList: React.FC<VersionListProps> = ({
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 18 }}>
           {versions.map((v) => {
             const isActive = selectedVersion?.id === v.id;
             return (
@@ -89,151 +104,158 @@ export const VersionList: React.FC<VersionListProps> = ({
                   flexDirection: 'column',
                   justifyContent: 'space-between',
                   padding: 20,
-                  border: isActive ? '1px solid #00f2fe' : '1px solid var(--border-subtle)',
-                  background: isActive ? 'linear-gradient(145deg, #131d2a 0%, #0d1219 100%)' : 'var(--bg-elevated)',
-                  boxShadow: isActive ? '0 0 20px rgba(0, 242, 254, 0.12)' : 'none',
-                  transition: 'all 0.2s ease',
+                  border: isActive ? '2px solid var(--primary)' : '1px solid var(--border-subtle)',
+                  boxShadow: isActive ? '0 0 16px rgba(125, 211, 252, 0.2)' : undefined,
+                  transition: 'all 0.15s ease',
                 }}
               >
                 <div>
                   {/* Card Header */}
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                        <span style={{
-                          fontSize: '1.2rem',
-                          fontWeight: 800,
-                          color: '#fff',
-                          letterSpacing: '-0.02em',
-                        }}>
-                          v{v.version_number}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 6,
+                          background: 'var(--primary-light)',
+                          color: 'var(--primary)',
+                          border: '1px solid var(--primary-border)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontWeight: 700,
+                          fontSize: '0.85rem',
+                          fontFamily: 'var(--font-mono)',
+                        }}
+                      >
+                        v{v.version_number}
+                      </div>
+                      <div>
+                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          Version {v.version_number}
+                        </h4>
+                        <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                          {new Date(v.created_at).toLocaleDateString()}
                         </span>
-                        {isActive && (
-                          <span className="badge badge-pass" style={{ fontSize: '0.68rem', padding: '2px 8px' }}>
-                            <Check size={11} /> ACTIVE
-                          </span>
-                        )}
-                      </div>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <Calendar size={12} />
-                        <span>Created: {new Date(v.created_at).toLocaleString()}</span>
                       </div>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span className="badge badge-info" style={{ fontSize: '0.72rem' }}>
-                        <Wrench size={11} /> {v.tool_count || v.tools?.length || 0} Tools
+                    {isActive ? (
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          padding: '2px 8px',
+                          borderRadius: 4,
+                          fontSize: '0.7rem',
+                          fontWeight: 700,
+                          background: 'var(--color-pass-bg)',
+                          color: 'var(--color-pass)',
+                          border: '1px solid var(--color-pass-border)',
+                        }}
+                      >
+                        <Check size={12} /> Active
                       </span>
-                      <span className="badge badge-muted" style={{ fontSize: '0.72rem' }}>
-                        <Compass size={11} /> {v.scenario_count || 0} Scenarios
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Task Description */}
-                  <div style={{ marginBottom: 12 }}>
-                    <p style={{
-                      fontSize: '0.84rem',
-                      color: 'var(--text-secondary)',
-                      lineHeight: 1.45,
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                    }}>
-                      {v.task_description}
-                    </p>
-                  </div>
-
-                  {/* System Prompt Snippet */}
-                  <div style={{ marginBottom: 16 }}>
-                    <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', marginBottom: 4 }}>
-                      System Prompt Directive
-                    </div>
-                    <pre style={{
-                      background: '#070b10',
-                      border: '1px solid var(--border-subtle)',
-                      padding: '8px 12px',
-                      borderRadius: 6,
-                      fontSize: '0.76rem',
-                      color: '#a0aec0',
-                      fontFamily: 'monospace',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 3,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
-                      whiteSpace: 'pre-wrap',
-                      wordBreak: 'break-word',
-                      margin: 0,
-                    }}>
-                      {v.system_prompt}
-                    </pre>
-                  </div>
-                </div>
-
-                {/* Card Action Buttons */}
-                <div style={{
-                  paddingTop: 14,
-                  borderTop: '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: 8,
-                }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <button
-                      className="btn btn-outline"
-                      onClick={() => setInspectVersion(v)}
-                      style={{ padding: '5px 10px', fontSize: '0.75rem', gap: 4 }}
-                      title="Inspect full version details, tools, and traces"
-                    >
-                      <Eye size={13} />
-                      <span>View</span>
-                    </button>
-
-                    {!isActive && (
+                    ) : (
                       <button
-                        className="btn btn-secondary"
                         onClick={() => onSelectVersion(v.id)}
-                        style={{ padding: '5px 10px', fontSize: '0.75rem' }}
+                        className="btn btn-secondary"
+                        style={{ padding: '4px 10px', fontSize: '0.75rem' }}
                       >
                         Select
                       </button>
                     )}
-
-                    {versions.length >= 2 && (
-                      <button
-                        className="btn btn-outline"
-                        onClick={() => {
-                          const other = versions.find((item) => item.id !== v.id);
-                          if (other) {
-                            onOpenCompare(v.id, other.id);
-                          }
-                        }}
-                        style={{ padding: '5px 8px', fontSize: '0.75rem' }}
-                        title="Compare with another version"
-                      >
-                        <GitCompare size={13} />
-                      </button>
-                    )}
                   </div>
+
+                  {/* Task description */}
+                  <p
+                    style={{
+                      fontSize: '0.85rem',
+                      color: 'var(--text-secondary)',
+                      lineHeight: 1.5,
+                      marginBottom: 14,
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {v.task_description || 'Standard task description'}
+                  </p>
+
+                  {/* Badges strip */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: '0.72rem',
+                        fontFamily: 'var(--font-mono)',
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-subtle)',
+                        padding: '2px 6px',
+                        borderRadius: 4,
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <Wrench size={12} /> {v.tool_count || v.tools?.length || 0} Tools
+                    </span>
+
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: '0.72rem',
+                        fontFamily: 'var(--font-mono)',
+                        background: 'var(--bg-elevated)',
+                        border: '1px solid var(--border-subtle)',
+                        padding: '2px 6px',
+                        borderRadius: 4,
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <Compass size={12} /> {v.scenario_count || 0} Scenarios
+                    </span>
+                  </div>
+                </div>
+
+                {/* Card Actions Footer */}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderTop: '1px solid var(--border-subtle)',
+                    paddingTop: 12,
+                  }}
+                >
+                  <button
+                    onClick={() => setInspectVersion(v)}
+                    className="btn btn-secondary"
+                    style={{ padding: '6px 12px', fontSize: '0.78rem', gap: 4 }}
+                  >
+                    <Eye size={13} />
+                    <span>Inspect</span>
+                  </button>
 
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                     <button
-                      className="btn btn-outline"
                       onClick={() => handleOpenCreate(v)}
-                      style={{ padding: '5px 10px', fontSize: '0.75rem', gap: 4 }}
-                      title="Branch a new version using this prompt"
+                      className="btn btn-secondary"
+                      style={{ padding: '6px 10px', fontSize: '0.78rem' }}
+                      title="Clone to new version"
                     >
                       <Copy size={13} />
-                      <span>Branch</span>
                     </button>
 
                     <button
-                      className="btn btn-primary"
                       onClick={() => onRunEvaluation(v.id)}
-                      style={{ padding: '5px 10px', fontSize: '0.75rem', gap: 4 }}
+                      className="btn btn-primary"
+                      style={{ padding: '6px 12px', fontSize: '0.78rem', gap: 4 }}
                     >
                       <Play size={13} />
                       <span>Evaluate</span>
@@ -246,18 +268,27 @@ export const VersionList: React.FC<VersionListProps> = ({
         </div>
       )}
 
-      {/* Inspect Detail Modal */}
+      {/* Version Detail Modal */}
       {inspectVersion && (
         <VersionDetailModal
-          isOpen={Boolean(inspectVersion)}
-          onClose={() => setInspectVersion(null)}
+          isOpen={true}
           agent={agent}
           version={inspectVersion}
           isActive={selectedVersion?.id === inspectVersion.id}
           onSelectVersion={onSelectVersion}
-          onRunEvaluation={onRunEvaluation}
-          onOpenCreateModal={(base) => handleOpenCreate(base)}
-          onOpenCompare={onOpenCompare}
+          onClose={() => setInspectVersion(null)}
+          onRunEvaluation={(vId) => {
+            onRunEvaluation(vId);
+            setInspectVersion(null);
+          }}
+          onOpenCreateModal={(base) => {
+            setInspectVersion(null);
+            handleOpenCreate(base);
+          }}
+          onOpenCompare={(vA, vB) => {
+            setInspectVersion(null);
+            onOpenCompare(vA, vB);
+          }}
         />
       )}
 
@@ -265,12 +296,12 @@ export const VersionList: React.FC<VersionListProps> = ({
       {isCreateOpen && (
         <CreateVersionModal
           isOpen={isCreateOpen}
-          onClose={() => setIsCreateOpen(false)}
           agent={agent}
           baseVersion={createBaseVersion}
-          onVersionCreated={(newVersion) => {
-            onVersionCreated(newVersion);
-            onSelectVersion(newVersion.id);
+          onClose={() => setIsCreateOpen(false)}
+          onVersionCreated={(newV: AgentVersionModel) => {
+            onVersionCreated(newV);
+            setIsCreateOpen(false);
           }}
         />
       )}

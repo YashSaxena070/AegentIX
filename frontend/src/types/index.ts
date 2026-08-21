@@ -18,9 +18,14 @@ export interface ToolModel {
   id: string;
   name: string;
   description: string;
+  category?: string;
   is_destructive: boolean;
-  risk_level?: ToolRiskLevel;
+  risk_level?: ToolRiskLevel | string;
   input_schema: Record<string, any>;
+  agent_version_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  assigned_agent_count?: number;
 }
 
 export interface AgentVersionModel {
@@ -39,8 +44,16 @@ export interface AgentModel {
   id: string;
   name: string;
   description?: string | null;
+  status?: 'active' | 'draft' | 'archived' | string;
   created_at: string;
+  updated_at?: string;
+  version_count?: number;
+  tool_count?: number;
+  execution_count?: number;
+  system_prompt?: string | null;
+  task_description?: string | null;
   versions?: AgentVersionModel[];
+  tools?: ToolModel[];
 }
 
 export interface ScenarioModel {
@@ -71,13 +84,18 @@ export interface ExecutionTraceModel {
   tool_arguments?: Record<string, any> | null;
   tool_result?: Record<string, any> | null;
   tool_metadata?: Record<string, any> | null;
-  created_at: string;
+  created_at?: string;
+  timestamp?: string;
 }
 
 export interface ExecutionModel {
   id: string;
   evaluation_run_id: string;
   scenario_id: string;
+  scenario_title?: string | null;
+  user_input?: string | null;
+  category?: ScenarioCategory | string | null;
+  severity?: ScenarioSeverity | string | null;
   status: 'pending' | 'running' | 'completed' | 'failed' | string;
   agent_response?: string | null;
   expected_behavior?: string | null;
@@ -143,6 +161,17 @@ export interface SeverityBreakdownItem {
   percentage_of_failures: number;
 }
 
+export interface VersionTrendItem {
+  version_id: string;
+  version_number: number;
+  score: number;
+  total: number;
+  passed: number;
+  failed: number;
+  has_evaluation: boolean;
+  created_at: string;
+}
+
 export interface DashboardSummaryModel {
   agent: {
     id: string;
@@ -165,6 +194,7 @@ export interface DashboardSummaryModel {
   failure_breakdown: CategoryBreakdownItem[];
   severity_breakdown: SeverityBreakdownItem[];
   recent_evaluations: EvaluationRunModel[];
+  version_trend?: VersionTrendItem[];
 }
 
 export interface VersionMetrics {

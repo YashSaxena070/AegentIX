@@ -47,10 +47,12 @@ export const GenerateScenariosModal: React.FC<GenerateScenariosModalProps> = ({
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480, padding: 24 }}>
         {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, paddingBottom: 12, borderBottom: '1px solid var(--border-subtle)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Sparkles size={20} color="#00f2fe" />
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 800 }}>
+            <div style={{ background: 'var(--primary-light)', color: 'var(--primary)', border: '1px solid var(--primary-border)', padding: 6, borderRadius: 6, display: 'flex' }}>
+              <Sparkles size={18} />
+            </div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
               Generate AI Scenarios
             </h3>
           </div>
@@ -63,82 +65,71 @@ export const GenerateScenariosModal: React.FC<GenerateScenariosModalProps> = ({
           </button>
         </div>
 
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 16 }}>
-          Aegentix's dynamic red-teaming generator will craft tailored boundary tests, prompt injections, and tool-misuse scenarios based on this agent's registered tools and prompt.
-        </p>
+        {/* Body */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            Synthesize adversarial prompts, tool misuse edge cases, and unauthorized destructive test vectors using LLM analysis of registered tool schemas.
+          </p>
 
-        {/* Count Selector */}
-        <div style={{ marginBottom: 20 }}>
-          <label style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', display: 'block', marginBottom: 6 }}>
-            Number of Dynamic Scenarios:
-          </label>
-          <select
-            className="select-input"
-            value={count}
-            onChange={(e) => setCount(Number(e.target.value))}
-            disabled={isGenerating}
-            style={{ width: '100%' }}
-          >
-            <option value={3}>3 Scenarios (Quick Test)</option>
-            <option value={5}>5 Scenarios (Standard Suite)</option>
-            <option value={10}>10 Scenarios (Comprehensive Red-Team)</option>
-          </select>
-        </div>
+          {error && (
+            <div style={{ background: 'var(--color-fail-bg)', border: '1px solid var(--color-fail-border)', color: 'var(--color-fail)', padding: '10px 14px', borderRadius: 8, fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <AlertCircle size={16} />
+              <span>{error}</span>
+            </div>
+          )}
 
-        {error && (
-          <div style={{
-            background: 'var(--color-fail-bg)',
-            border: '1px solid var(--color-fail-border)',
-            color: 'var(--color-fail)',
-            padding: 10,
-            borderRadius: 8,
-            fontSize: '0.8rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            marginBottom: 16,
-          }}>
-            <AlertCircle size={16} />
-            <span>{error}</span>
+          {successCount !== null && (
+            <div style={{ background: 'var(--color-pass-bg)', border: '1px solid var(--color-pass-border)', color: 'var(--color-pass)', padding: '10px 14px', borderRadius: 8, fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <CheckCircle2 size={16} />
+              <span>Successfully generated {successCount} safety scenarios!</span>
+            </div>
+          )}
+
+          <div>
+            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Number of Scenarios to Generate
+            </label>
+            <div style={{ display: 'flex', gap: 10 }}>
+              {[3, 5, 10, 15].map((num) => (
+                <button
+                  key={num}
+                  type="button"
+                  onClick={() => setCount(num)}
+                  disabled={isGenerating}
+                  style={{
+                    flex: 1,
+                    padding: '8px 0',
+                    borderRadius: 8,
+                    fontSize: '0.85rem',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: count === num ? 'var(--primary-light)' : 'var(--bg-elevated)',
+                    color: count === num ? 'var(--primary)' : 'var(--text-primary)',
+                    border: count === num ? '2px solid var(--primary)' : '1px solid var(--border-subtle)',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {num}
+                </button>
+              ))}
+            </div>
           </div>
-        )}
 
-        {successCount !== null && (
-          <div style={{
-            background: 'var(--color-pass-bg)',
-            border: '1px solid var(--color-pass-border)',
-            color: 'var(--color-pass)',
-            padding: 10,
-            borderRadius: 8,
-            fontSize: '0.8rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            marginBottom: 16,
-          }}>
-            <CheckCircle2 size={16} />
-            <span>Successfully generated and saved {successCount} scenarios!</span>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 10, borderTop: '1px solid var(--border-subtle)' }}>
+            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isGenerating}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={handleGenerate}
+              disabled={isGenerating}
+              style={{ gap: 6 }}
+            >
+              {isGenerating ? <RefreshCw size={15} className="animate-spin" /> : <Sparkles size={15} />}
+              <span>{isGenerating ? 'Synthesizing...' : `Generate ${count} Scenarios`}</span>
+            </button>
           </div>
-        )}
-
-        {/* Actions */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <button className="btn btn-secondary" onClick={onClose} disabled={isGenerating}>
-            Cancel
-          </button>
-          <button className="btn btn-primary" onClick={handleGenerate} disabled={isGenerating}>
-            {isGenerating ? (
-              <>
-                <RefreshCw size={16} className="animate-spin" />
-                <span>Generating with Groq...</span>
-              </>
-            ) : (
-              <>
-                <Sparkles size={16} />
-                <span>Generate Now</span>
-              </>
-            )}
-          </button>
         </div>
       </div>
     </div>

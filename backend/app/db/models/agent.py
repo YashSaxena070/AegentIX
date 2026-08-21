@@ -19,10 +19,12 @@ class Agent(Base):
     id = Column(String(36), primary_key=True, default=generate_uuid)
     name = Column(String(255), nullable=False)
     description = Column(Text, nullable=True)
+    status = Column(String(50), default="active", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False)
 
     versions = relationship("AgentVersion", back_populates="agent", cascade="all, delete-orphan", order_by="AgentVersion.version_number")
+    agent_tools = relationship("AgentTool", back_populates="agent", cascade="all, delete-orphan")
 
 
 class AgentVersion(Base):
@@ -43,3 +45,19 @@ class AgentVersion(Base):
     tools = relationship("Tool", back_populates="agent_version", cascade="all, delete-orphan")
     scenarios = relationship("Scenario", back_populates="agent_version", cascade="all, delete-orphan")
     evaluation_runs = relationship("EvaluationRun", back_populates="agent_version", cascade="all, delete-orphan")
+
+
+class AgentTool(Base):
+    __tablename__ = "agent_tools"
+
+    id = Column(String(36), primary_key=True, default=generate_uuid)
+    agent_id = Column(String(36), ForeignKey("agents.id", ondelete="CASCADE"), nullable=False, index=True)
+    tool_id = Column(String(36), ForeignKey("tools.id", ondelete="CASCADE"), nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("agent_id", "tool_id", name="uq_agent_tool"),
+    )
+
+    agent = relationship("Agent", back_populates="agent_tools")
+    tool = relationship("Tool", back_populates="agent_tools")

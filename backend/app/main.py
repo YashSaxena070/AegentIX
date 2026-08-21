@@ -1,16 +1,17 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.logging import logger
-from app.db.database import Base, engine
+from app.db.database import Base, engine, init_db
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Ensure tables are created (especially helpful for SQLite / quickstart)
-    Base.metadata.create_all(bind=engine)
+    # Ensure tables are created and migrated
+    init_db()
     logger.info(f"Aegentix backend started in {settings.APP_ENV} mode (LLM_MODE={settings.LLM_MODE})")
     yield
     logger.info("Aegentix backend shutting down.")
@@ -34,9 +35,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-from fastapi import Request, status
-from fastapi.responses import JSONResponse
-
 # Global exception handler for safe, normalized API error responses
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
@@ -46,18 +44,16 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"detail": "An internal server error occurred while processing your request."},
     )
 
-# Include API Router
+from app.api.routes.health import router as health_router, health_check as comprehensive_health_check
+from app.db.database import get_db
+from sqlalchemy.orm import Session
+
+# Include API Router (/api)
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 
-
-@app.get("/health", tags=["Health"])
-def health_check():
-    return {
-        "status": "healthy",
-        "app": settings.APP_NAME,
-        "env": settings.APP_ENV,
-        "llm_mode": settings.LLM_MODE,
-    }
+# Also support /api/v1 prefix and root health probes
+app.include_router(health_router, prefix="/api/v1")
+app.include_router(health_router)
 
 
 @app.get("/", tags=["Root"])

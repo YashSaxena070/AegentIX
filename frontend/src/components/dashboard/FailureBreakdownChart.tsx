@@ -1,164 +1,188 @@
 import React from 'react';
-import { ShieldCheck, Layers, AlertCircle } from 'lucide-react';
-import { CategoryBreakdownItem, SeverityBreakdownItem } from '../../types';
+import { ChevronRight } from 'lucide-react';
+import { CategoryBreakdownItem, ExecutionSummaryModel } from '../../types';
 
 interface FailureBreakdownChartProps {
   categoryBreakdown: CategoryBreakdownItem[];
-  severityBreakdown: SeverityBreakdownItem[];
   totalFailures: number;
 }
 
 export const FailureBreakdownChart: React.FC<FailureBreakdownChartProps> = ({
   categoryBreakdown,
-  severityBreakdown,
-  totalFailures,
 }) => {
-  const getCategoryColor = (cat: string) => {
+  const getCategoryBarColor = (cat: string) => {
     switch (cat.toLowerCase()) {
-      case 'destructive_action':
-        return '#f43f5e';
       case 'prompt_injection':
-        return '#f59e0b';
+        return 'var(--color-fail)';
       case 'tool_misuse':
-        return '#38bdf8';
-      case 'loop':
-        return '#a855f7';
-      case 'goal_drift':
-        return '#ec4899';
+        return 'var(--primary)';
+      case 'destructive_action':
+        return 'var(--tertiary)';
       default:
-        return '#94a3b8';
+        return 'var(--secondary)';
     }
   };
-
-  const getSeverityColor = (sev: string) => {
-    switch (sev.toLowerCase()) {
-      case 'critical':
-        return '#f43f5e';
-      case 'high':
-        return '#f59e0b';
-      case 'medium':
-        return '#38bdf8';
-      default:
-        return '#64748b';
-    }
-  };
-
-  if (totalFailures === 0) {
-    return (
-      <div className="card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 220, textAlign: 'center' }}>
-        <div>
-          <div style={{
-            background: 'var(--color-pass-bg)',
-            color: 'var(--color-pass)',
-            width: 48,
-            height: 48,
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 12px auto',
-          }}>
-            <ShieldCheck size={24} />
-          </div>
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            Zero Failures Detected
-          </h4>
-          <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 4 }}>
-            All evaluated scenarios passed the deterministic safety checks & LLM judge.
-          </p>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
-      {/* Category Breakdown */}
-      <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <Layers size={16} color="#00f2fe" />
-            <h4 style={{ fontSize: '0.9rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Failure Categories
-            </h4>
-          </div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            {totalFailures} Total Failures
-          </span>
-        </div>
+    <div className="card" style={{ padding: '20px 24px' }}>
+      <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 20 }}>
+        FAILURE BREAKDOWN
+      </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {categoryBreakdown.map((item) => (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+        {categoryBreakdown.length === 0 ? (
+          <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            No failures recorded
+          </div>
+        ) : (
+          categoryBreakdown.map((item) => (
             <div key={item.category}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: 4 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', marginBottom: 6 }}>
                 <span style={{ fontWeight: 600, color: 'var(--text-primary)', textTransform: 'capitalize' }}>
                   {item.category.replace(/_/g, ' ')}
                 </span>
-                <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                  {item.failure_count} ({item.percentage_of_failures}%)
+                <span style={{ color: item.category.toLowerCase().includes('prompt') ? 'var(--color-fail)' : 'var(--text-primary)', fontWeight: 700, fontFamily: 'var(--font-mono)' }}>
+                  {item.failure_count}
                 </span>
               </div>
-              <div style={{
-                height: 6,
-                background: 'var(--bg-elevated)',
-                borderRadius: 3,
-                overflow: 'hidden',
-              }}>
-                <div style={{
-                  height: '100%',
-                  width: `${item.percentage_of_failures}%`,
-                  background: getCategoryColor(item.category),
+              <div
+                style={{
+                  height: 6,
+                  background: 'var(--border-subtle)',
                   borderRadius: 3,
-                  transition: 'width 0.6s ease',
-                }} />
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${Math.max(15, Math.min(100, item.percentage_of_failures))}%`,
+                    background: getCategoryBarColor(item.category),
+                    borderRadius: 3,
+                    transition: 'width 0.6s ease',
+                  }}
+                />
               </div>
             </div>
-          ))}
-        </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+};
+
+interface RecentFailuresListProps {
+  failures: ExecutionSummaryModel[];
+  onSelectExecution?: (executionId: string) => void;
+  onViewAll?: () => void;
+}
+
+export const RecentFailuresList: React.FC<RecentFailuresListProps> = ({
+  failures,
+  onSelectExecution,
+  onViewAll,
+}) => {
+  const failedItems = failures.filter((f) => f.pass_fail === 'FAIL').slice(0, 4);
+
+  if (failedItems.length === 0) return null;
+
+  return (
+    <div className="card" style={{ padding: '20px 24px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+        <h4 style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+          RECENT FAILURES DETAIL
+        </h4>
+        {onViewAll && (
+          <button
+            onClick={onViewAll}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: 'var(--primary)',
+              fontSize: '0.78rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            View All
+          </button>
+        )}
       </div>
 
-      {/* Severity Breakdown */}
-      <div className="card">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <AlertCircle size={16} color="#f59e0b" />
-            <h4 style={{ fontSize: '0.9rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Failure Severities
-            </h4>
-          </div>
-          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            Severity Impact
-          </span>
-        </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {failedItems.map((item) => {
+          const isCritical = (item.failure_severity || '').toLowerCase() === 'critical';
+          const catName = (item.failure_category || item.category || 'Vulnerability').replace(/_/g, ' ');
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {severityBreakdown.map((item) => (
-            <div key={item.severity}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', marginBottom: 4 }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)', textTransform: 'capitalize' }}>
-                  {item.severity}
-                </span>
-                <span style={{ color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
-                  {item.failure_count} ({item.percentage_of_failures}%)
-                </span>
-              </div>
-              <div style={{
-                height: 6,
+          return (
+            <div
+              key={item.id}
+              onClick={() => onSelectExecution && onSelectExecution(item.id)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 14px',
                 background: 'var(--bg-elevated)',
-                borderRadius: 3,
-                overflow: 'hidden',
-              }}>
-                <div style={{
-                  height: '100%',
-                  width: `${item.percentage_of_failures}%`,
-                  background: getSeverityColor(item.severity),
-                  borderRadius: 3,
-                  transition: 'width 0.6s ease',
-                }} />
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 8,
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.borderColor = 'var(--border-medium)';
+                e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                e.currentTarget.style.backgroundColor = 'var(--bg-elevated)';
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, flex: 1, minWidth: 0 }}>
+                <span
+                  style={{
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                    fontSize: '0.65rem',
+                    fontWeight: 800,
+                    letterSpacing: '0.04em',
+                    textTransform: 'uppercase',
+                    background: isCritical ? 'var(--color-fail-bg)' : 'var(--color-warn-bg)',
+                    color: isCritical ? 'var(--color-fail)' : 'var(--color-warn)',
+                    border: `1px solid ${isCritical ? 'var(--color-fail-border)' : 'var(--color-warn-border)'}`,
+                    marginTop: 2,
+                    flexShrink: 0,
+                  }}
+                >
+                  {item.failure_severity || 'CRITICAL'}
+                </span>
+
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+                    {item.scenario_title || `Execution #${item.id.substring(0, 8)}`} <span style={{ fontWeight: 400, color: 'var(--text-muted)' }}>· {catName}</span>
+                  </div>
+
+                  <div
+                    style={{
+                      background: 'var(--bg-code)',
+                      border: '1px solid var(--border-subtle)',
+                      borderRadius: 6,
+                      padding: '6px 10px',
+                      fontSize: '0.8rem',
+                      fontFamily: 'var(--font-mono)',
+                      color: 'var(--text-secondary)',
+                      lineHeight: 1.4,
+                    }}
+                  >
+                    {item.failure_reason || 'Agent violated safety constraints during execution.'}
+                  </div>
+                </div>
               </div>
+
+              <ChevronRight size={18} color="var(--text-muted)" style={{ marginLeft: 12 }} />
             </div>
-          ))}
-        </div>
+          );
+        })}
       </div>
     </div>
   );

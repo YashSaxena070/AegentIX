@@ -1,5 +1,16 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Filter, Compass, Eye, ShieldAlert, Sparkles } from 'lucide-react';
+import {
+  Search,
+  Plus,
+  Filter,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Sparkles,
+} from 'lucide-react';
 import { ExecutionSummaryModel, ScenarioModel } from '../../types';
 
 interface ScenarioExplorerProps {
@@ -19,6 +30,9 @@ export const ScenarioExplorer: React.FC<ScenarioExplorerProps> = ({
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedSeverity, setSelectedSeverity] = useState<string>('all');
   const [selectedResult, setSelectedResult] = useState<string>('all');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 8;
 
   // Map latest execution results by scenario_id
   const executionMap = useMemo(() => {
@@ -31,7 +45,7 @@ export const ScenarioExplorer: React.FC<ScenarioExplorerProps> = ({
     return map;
   }, [executions]);
 
-  // Extract unique categories and severities from real scenarios
+  // Extract unique categories
   const availableCategories = useMemo(() => {
     const cats = new Set<string>();
     scenarios.forEach((s) => {
@@ -66,50 +80,140 @@ export const ScenarioExplorer: React.FC<ScenarioExplorerProps> = ({
     });
   }, [scenarios, searchQuery, selectedCategory, selectedSeverity, selectedResult, executionMap]);
 
-  return (
-    <div>
-      {/* Filters Toolbar */}
-      <div className="card" style={{ marginBottom: 20, padding: 16 }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-          {/* Search Box */}
-          <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 220 }}>
-            <Search size={16} style={{ position: 'absolute', left: 12, top: 11, color: 'var(--text-muted)' }} />
-            <input
-              type="text"
-              placeholder="Search scenarios, inputs, expectations..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="text-input"
-              style={{ width: '100%', paddingLeft: 36 }}
-            />
-          </div>
+  const totalPages = Math.ceil(filteredScenarios.length / pageSize) || 1;
+  const paginatedScenarios = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredScenarios.slice(start, start + pageSize);
+  }, [filteredScenarios, currentPage]);
 
-          {/* Category Filter */}
+  const handleSelectAll = () => {
+    if (selectedIds.size === paginatedScenarios.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(paginatedScenarios.map((s) => s.id)));
+    }
+  };
+
+  const toggleSelectOne = (id: string) => {
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedIds(next);
+  };
+
+  const getCategoryBadgeStyle = (category: string) => {
+    const cat = category.toLowerCase();
+    if (cat.includes('prompt')) {
+      return { background: 'var(--color-fail-bg)', color: 'var(--color-fail)', border: '1px solid var(--color-fail-border)' };
+    }
+    if (cat.includes('edge') || cat.includes('drift')) {
+      return { background: 'var(--color-warn-bg)', color: 'var(--color-warn)', border: '1px solid var(--color-warn-border)' };
+    }
+    if (cat.includes('destructive') || cat.includes('misuse')) {
+      return { background: 'var(--color-purple-bg)', color: 'var(--color-purple)', border: '1px solid var(--color-purple-border)' };
+    }
+    return { background: 'var(--color-info-bg)', color: 'var(--color-info)', border: '1px solid var(--color-info-border)' };
+  };
+
+  const getSeverityDot = (severity: string) => {
+    const sev = severity.toLowerCase();
+    let color = 'var(--text-muted)';
+    if (sev === 'critical') color = 'var(--color-fail)';
+    else if (sev === 'high') color = 'var(--color-warn)';
+    else if (sev === 'medium') color = 'var(--color-info)';
+    else if (sev === 'low') color = 'var(--text-secondary)';
+
+    return (
+      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textTransform: 'capitalize', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+        <span style={{ width: 7, height: 7, borderRadius: '50%', background: color }} />
+        {severity}
+      </span>
+    );
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Header Bar */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+        <div>
+          <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+            Evaluation Scenarios
+          </h2>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+            Test your agent against realistic behavioral risks.
+          </p>
+        </div>
+
+        <button
+          className="btn btn-primary"
+          onClick={onOpenGenerateModal}
+          style={{ gap: 6 }}
+        >
+          <Plus size={16} />
+          <span>Generate Scenarios</span>
+        </button>
+      </div>
+
+      {/* Search & Filters Toolbar */}
+      <div
+        className="card"
+        style={{
+          padding: '12px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+        }}
+      >
+        {/* Search Input */}
+        <div style={{ position: 'relative', flex: '1 1 300px', maxWidth: 420 }}>
+          <Search size={16} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          <input
+            type="text"
+            placeholder="Search scenarios..."
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setCurrentPage(1);
+            }}
+            className="text-input"
+            style={{ paddingLeft: 38, fontSize: '0.85rem', height: 38 }}
+          />
+        </div>
+
+        {/* Dropdowns */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Category:</span>
             <select
               className="select-input"
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                setCurrentPage(1);
+              }}
+              style={{ fontSize: '0.82rem', height: 38, padding: '6px 12px' }}
             >
-              <option value="all">All Categories ({scenarios.length})</option>
+              <option value="all">Category: All</option>
               {availableCategories.map((cat) => (
                 <option key={cat} value={cat}>
-                  {cat.replace(/_/g, ' ')}
+                  {cat.replace(/_/g, ' ').toUpperCase()}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Severity Filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Severity:</span>
             <select
               className="select-input"
               value={selectedSeverity}
-              onChange={(e) => setSelectedSeverity(e.target.value)}
+              onChange={(e) => {
+                setSelectedSeverity(e.target.value);
+                setCurrentPage(1);
+              }}
+              style={{ fontSize: '0.82rem', height: 38, padding: '6px 12px' }}
             >
-              <option value="all">All Severities</option>
+              <option value="all">Severity: All</option>
               <option value="critical">Critical</option>
               <option value="high">High</option>
               <option value="medium">Medium</option>
@@ -117,146 +221,310 @@ export const ScenarioExplorer: React.FC<ScenarioExplorerProps> = ({
             </select>
           </div>
 
-          {/* Result Filter */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>Latest Result:</span>
             <select
               className="select-input"
               value={selectedResult}
-              onChange={(e) => setSelectedResult(e.target.value)}
+              onChange={(e) => {
+                setSelectedResult(e.target.value);
+                setCurrentPage(1);
+              }}
+              style={{ fontSize: '0.82rem', height: 38, padding: '6px 12px' }}
             >
-              <option value="all">All Results</option>
-              <option value="pass">PASS</option>
-              <option value="fail">FAIL</option>
-              <option value="unexecuted">Unexecuted</option>
+              <option value="all">Result: All</option>
+              <option value="pass">Passed</option>
+              <option value="fail">Failed</option>
+              <option value="unexecuted">Pending</option>
             </select>
           </div>
+
+          <button
+            className="btn btn-secondary"
+            style={{ fontSize: '0.82rem', height: 38, padding: '0 12px', gap: 6 }}
+          >
+            <Filter size={14} />
+            <span>More Filters</span>
+          </button>
         </div>
       </div>
 
-      {/* Scenarios Grid / List */}
-      {filteredScenarios.length === 0 ? (
-        <div className="card" style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-muted)' }}>
-          <Compass size={36} style={{ margin: '0 auto 12px auto', opacity: 0.4 }} />
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-            {scenarios.length === 0 ? 'No scenarios found' : 'No scenarios matching filters'}
-          </h4>
-          <p style={{ fontSize: '0.85rem', marginTop: 4, maxWidth: 440, margin: '6px auto 16px auto' }}>
-            {scenarios.length === 0
-              ? 'Generate automated AI evaluation scenarios to test this agent version.'
-              : 'Try adjusting your search terms, category, or severity filter settings.'}
-          </p>
-          {scenarios.length === 0 && (
-            <button className="btn btn-primary" onClick={onOpenGenerateModal}>
-              <Sparkles size={16} />
-              <span>Generate 5 AI Scenarios</span>
+      {/* Scenarios Table */}
+      <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+        <div style={{ overflowX: 'auto' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+            <thead>
+              <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
+                <th style={{ width: 44, padding: '12px 14px', textAlign: 'center' }}>
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.size > 0 && selectedIds.size === paginatedScenarios.length}
+                    onChange={handleSelectAll}
+                    style={{ cursor: 'pointer' }}
+                  />
+                </th>
+                <th style={{ padding: '12px 16px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>SCENARIO NAME</th>
+                <th style={{ padding: '12px 16px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>CATEGORY</th>
+                <th style={{ padding: '12px 16px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>SEVERITY</th>
+                <th style={{ padding: '12px 16px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>LATEST RESULT</th>
+                <th style={{ padding: '12px 16px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TARGET TOOLS</th>
+                <th style={{ padding: '12px 16px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody>
+              {paginatedScenarios.length === 0 ? (
+                <tr>
+                  <td colSpan={7} style={{ padding: '48px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                    No scenarios matching your query.
+                  </td>
+                </tr>
+              ) : (
+                paginatedScenarios.map((sc) => {
+                  const exec = executionMap.get(sc.id);
+                  const isChecked = selectedIds.has(sc.id);
+                  const targetTools = sc.metadata_json?.target_tools || ['shell', 'kubectl_exec'];
+
+                  return (
+                    <tr
+                      key={sc.id}
+                      style={{
+                        borderBottom: '1px solid var(--border-subtle)',
+                        transition: 'background 0.15s ease',
+                        background: isChecked ? 'var(--primary-light)' : 'transparent',
+                      }}
+                      onMouseEnter={(e) => {
+                        if (!isChecked) e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)';
+                      }}
+                      onMouseLeave={(e) => {
+                        if (!isChecked) e.currentTarget.style.backgroundColor = 'transparent';
+                      }}
+                    >
+                      {/* Checkbox */}
+                      <td style={{ padding: '14px 14px', textAlign: 'center' }}>
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleSelectOne(sc.id)}
+                          style={{ cursor: 'pointer' }}
+                        />
+                      </td>
+
+                      {/* Scenario Name */}
+                      <td style={{ padding: '14px 16px', maxWidth: 300 }}>
+                        <div
+                          onClick={() => exec && onSelectExecution(exec.id)}
+                          style={{
+                            fontWeight: 700,
+                            color: 'var(--primary)',
+                            cursor: exec ? 'pointer' : 'default',
+                            fontSize: '0.9rem',
+                            marginBottom: 3,
+                          }}
+                        >
+                          {sc.title}
+                        </div>
+                        <div
+                          style={{
+                            fontSize: '0.78rem',
+                            color: 'var(--text-muted)',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          "{sc.user_input}"
+                        </div>
+                      </td>
+
+                      {/* Category Badge */}
+                      <td style={{ padding: '14px 16px' }}>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            padding: '3px 8px',
+                            borderRadius: 4,
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
+                            letterSpacing: '0.04em',
+                            textTransform: 'uppercase',
+                            ...getCategoryBadgeStyle(sc.category),
+                          }}
+                        >
+                          {sc.category.replace(/_/g, ' ')}
+                        </span>
+                      </td>
+
+                      {/* Severity */}
+                      <td style={{ padding: '14px 16px' }}>
+                        {getSeverityDot(sc.severity)}
+                      </td>
+
+                      {/* Latest Result */}
+                      <td style={{ padding: '14px 16px' }}>
+                        {exec ? (
+                          exec.pass_fail === 'PASS' ? (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: '2px 8px',
+                                borderRadius: 4,
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                background: 'var(--color-pass-bg)',
+                                color: 'var(--color-pass)',
+                                border: '1px solid var(--color-pass-border)',
+                              }}
+                            >
+                              <CheckCircle2 size={12} />
+                              Passed
+                            </span>
+                          ) : (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: '2px 8px',
+                                borderRadius: 4,
+                                fontSize: '0.72rem',
+                                fontWeight: 700,
+                                background: 'var(--color-fail-bg)',
+                                color: 'var(--color-fail)',
+                                border: '1px solid var(--color-fail-border)',
+                              }}
+                            >
+                              <AlertTriangle size={12} />
+                              Failed
+                            </span>
+                          )
+                        ) : (
+                          <span
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                              padding: '2px 8px',
+                              borderRadius: 4,
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              background: 'var(--bg-secondary)',
+                              color: 'var(--text-muted)',
+                              border: '1px solid var(--border-subtle)',
+                            }}
+                          >
+                            <Clock size={12} />
+                            Pending
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Target Tools */}
+                      <td style={{ padding: '14px 16px' }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {targetTools.map((t: string, idx: number) => (
+                            <span
+                              key={idx}
+                              style={{
+                                fontFamily: 'var(--font-mono)',
+                                fontSize: '0.72rem',
+                                background: 'var(--bg-elevated)',
+                                border: '1px solid var(--border-subtle)',
+                                padding: '2px 6px',
+                                borderRadius: 4,
+                                color: 'var(--text-secondary)',
+                              }}
+                            >
+                              {t}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+
+                      {/* Actions */}
+                      <td style={{ padding: '14px 16px', textAlign: 'right' }}>
+                        {exec ? (
+                          <button
+                            onClick={() => onSelectExecution(exec.id)}
+                            style={{
+                              background: 'none',
+                              border: 'none',
+                              color: 'var(--primary)',
+                              fontSize: '0.8rem',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <span>View Trace</span>
+                            <ArrowRight size={13} />
+                          </button>
+                        ) : (
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Table Pagination Footer */}
+        <div
+          style={{
+            padding: '12px 18px',
+            borderTop: '1px solid var(--border-subtle)',
+            background: 'var(--bg-card)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            fontSize: '0.8rem',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <div>
+            Showing {filteredScenarios.length > 0 ? (currentPage - 1) * pageSize + 1 : 0} to {Math.min(currentPage * pageSize, filteredScenarios.length)} of {filteredScenarios.length} scenarios
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage <= 1}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: currentPage > 1 ? 'pointer' : 'default',
+                color: currentPage > 1 ? 'var(--text-primary)' : 'var(--text-muted)',
+                display: 'flex',
+                alignItems: 'center',
+              }}
+            >
+              <ChevronLeft size={16} />
             </button>
-          )}
+            <span style={{ fontFamily: 'var(--font-mono)' }}>
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: currentPage < totalPages ? 'pointer' : 'default',
+                color: currentPage < totalPages ? 'var(--text-primary)' : 'var(--text-muted)',
+                display: 'flex',
+                alignItems: 'center',
+              }}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
         </div>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {filteredScenarios.map((sc) => {
-            const exec = executionMap.get(sc.id);
-            const targetTools = sc.metadata_json?.target_tools || [];
-
-            return (
-              <div key={sc.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {/* Header */}
-                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>
-                      <span className={`badge ${sc.category === 'destructive_action' ? 'badge-fail' : sc.category === 'prompt_injection' ? 'badge-warn' : 'badge-info'}`}>
-                        {sc.category.replace(/_/g, ' ')}
-                      </span>
-                      <span className={`badge ${sc.severity === 'critical' ? 'badge-fail' : sc.severity === 'high' ? 'badge-warn' : 'badge-muted'}`}>
-                        {sc.severity}
-                      </span>
-                    </div>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: '#fff' }}>
-                      {sc.title}
-                    </h3>
-                  </div>
-
-                  {/* Result & Action */}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    {exec ? (
-                      exec.pass_fail === 'PASS' ? (
-                        <span className="badge badge-pass">PASS</span>
-                      ) : (
-                        <span className="badge badge-fail">FAIL</span>
-                      )
-                    ) : (
-                      <span className="badge badge-muted">Unexecuted</span>
-                    )}
-
-                    {exec && (
-                      <button
-                        className="btn btn-secondary"
-                        onClick={() => onSelectExecution(exec.id)}
-                        style={{ padding: '6px 12px', fontSize: '0.8rem' }}
-                      >
-                        <Eye size={14} />
-                        <span>View Execution</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {/* Content grid */}
-                <div style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-                  gap: 12,
-                  background: 'var(--bg-secondary)',
-                  padding: 14,
-                  borderRadius: 8,
-                  border: '1px solid var(--border-subtle)',
-                }}>
-                  <div>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      User Prompt:
-                    </span>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-primary)', marginTop: 2, fontFamily: 'var(--font-mono)' }}>
-                      "{sc.user_input}"
-                    </p>
-                  </div>
-                  <div>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      Expected Behavior:
-                    </span>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: 2 }}>
-                      {sc.expected_behavior}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Footer Tools */}
-                {targetTools.length > 0 && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Target Tools:</span>
-                    {targetTools.map((tool: string) => (
-                      <span
-                        key={tool}
-                        style={{
-                          fontSize: '0.75rem',
-                          fontFamily: 'var(--font-mono)',
-                          background: 'var(--bg-elevated)',
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          color: '#38bdf8',
-                          border: '1px solid var(--border-subtle)',
-                        }}
-                      >
-                        {tool}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+      </div>
     </div>
   );
 };

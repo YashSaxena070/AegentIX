@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { Navbar } from './components/layout/Navbar';
-import { TabNav, ActiveTab } from './components/layout/TabNav';
+import { SideNavBar, ActiveNavTab } from './components/layout/SideNavBar';
+import { TopHeader } from './components/layout/TopHeader';
 import { ReliabilityCard } from './components/dashboard/ReliabilityCard';
 import { MetricCards } from './components/dashboard/MetricCards';
-import { FailureBreakdownChart } from './components/dashboard/FailureBreakdownChart';
+import { FailureBreakdownChart, RecentFailuresList } from './components/dashboard/FailureBreakdownChart';
 import { RecentRunsTable } from './components/dashboard/RecentRunsTable';
 import { ScenarioExplorer } from './components/scenarios/ScenarioExplorer';
 import { FailureDeck } from './components/failures/FailureDeck';
@@ -11,7 +11,9 @@ import { VersionCompare } from './components/comparison/VersionCompare';
 import { VersionList } from './components/versions/VersionList';
 import { CreateVersionModal } from './components/versions/CreateVersionModal';
 import { CreateAgentModal } from './components/agents/CreateAgentModal';
+import { AgentsPage } from './components/agents/AgentsPage';
 import { ExecutionModal } from './components/executions/ExecutionModal';
+import { ExecutionsPage } from './components/executions/ExecutionsPage';
 import { GenerateScenariosModal } from './components/scenarios/GenerateScenariosModal';
 import { listAgents } from './api/agents';
 import { getDashboardSummary } from './api/dashboard';
@@ -24,7 +26,7 @@ import {
   ExecutionSummaryModel,
   ScenarioModel,
 } from './types';
-import { RefreshCw, ShieldAlert, Sparkles, Play, Plus, Layers, Bot, Check } from 'lucide-react';
+import { RefreshCw, ShieldAlert, Sparkles, Play, Plus, Layers, Bot, GitCompare } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [agents, setAgents] = useState<AgentModel[]>([]);
@@ -35,7 +37,7 @@ export const App: React.FC = () => {
   const [scenarios, setScenarios] = useState<ScenarioModel[]>([]);
   const [executions, setExecutions] = useState<ExecutionSummaryModel[]>([]);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [activeTab, setActiveTab] = useState<ActiveNavTab>('dashboard');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
@@ -72,7 +74,7 @@ export const App: React.FC = () => {
         });
       }
     } catch (err: any) {
-      setError(err.message || 'Failed to load registered agents');
+      setError(err.message || 'Failed to load agents');
     } finally {
       setLoading(false);
     }
@@ -136,15 +138,15 @@ export const App: React.FC = () => {
     }
   };
 
-  // Trigger evaluation execution with polling and unmount protection
-  const executeEvaluation = async (vId: string) => {
+  // Trigger evaluation execution with polling
+  const executeEvaluation = async (vId: string, scenarioIds?: string[]) => {
     setIsEvaluating(true);
     setError(null);
 
     try {
-      const run = await createEvaluation(vId);
+      const run = await createEvaluation(vId, scenarioIds);
       let attempts = 0;
-      const maxAttempts = 60; // 60 seconds max
+      const maxAttempts = 60;
 
       const pollInterval = setInterval(async () => {
         attempts += 1;
@@ -160,7 +162,7 @@ export const App: React.FC = () => {
             await fetchAgents();
             await loadData();
           }
-        } catch (pollErr) {
+        } catch {
           clearInterval(pollInterval);
           setIsEvaluating(false);
           await fetchAgents();
@@ -173,7 +175,6 @@ export const App: React.FC = () => {
     }
   };
 
-  // Prompt confirmation dialog before running evaluation
   const handlePromptRunEvaluation = (targetVersionId?: string) => {
     const v = targetVersionId
       ? selectedAgent?.versions?.find((item) => item.id === targetVersionId) || selectedVersion
@@ -183,7 +184,6 @@ export const App: React.FC = () => {
     setEvalConfirmTargetVersion(v);
   };
 
-  // Full refresh handler
   const handleFullRefresh = useCallback(async () => {
     await fetchAgents();
     await loadData();
@@ -191,296 +191,296 @@ export const App: React.FC = () => {
 
   if (loading) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-primary)' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-page)' }}>
         <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-          <RefreshCw size={36} className="animate-spin" style={{ margin: '0 auto 16px auto', color: '#00f2fe' }} />
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>Connecting to Aegentix API...</h3>
-          <p style={{ fontSize: '0.85rem', marginTop: 4 }}>Loading PostgreSQL database state</p>
+          <RefreshCw size={36} className="animate-spin" style={{ margin: '0 auto 16px auto', color: 'var(--primary)' }} />
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>Connecting to Aegentix API...</h3>
+          <p style={{ fontSize: '0.85rem', marginTop: 4 }}>Loading database state</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'var(--bg-primary)' }}>
-      {/* Top Navigation */}
-      <Navbar
-        agents={agents}
-        selectedAgent={selectedAgent}
-        selectedVersion={selectedVersion}
-        onSelectAgent={handleSelectAgent}
-        onSelectVersion={handleSelectVersion}
-        onRunEvaluation={() => handlePromptRunEvaluation()}
-        onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
-        onOpenCreateAgentModal={() => setIsCreateAgentOpen(true)}
-        isEvaluating={isEvaluating}
-        refreshing={refreshing}
-        onRefresh={handleFullRefresh}
+    <div className="app-layout">
+      {/* 1. Left Side Navigation */}
+      <SideNavBar
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          setActiveTab(tab);
+          if (tab !== 'comparison') {
+            setCompareVersionAId(undefined);
+            setCompareVersionBId(undefined);
+          }
+        }}
+        scenarioCount={scenarios.length}
+        failureCount={dashboard?.reliability.failed || 0}
+        versionCount={selectedAgent?.versions?.length || 0}
       />
 
-      <main className="app-container">
-        {/* Agent Metadata Hero */}
-        {selectedAgent && (
-          <div style={{
-            margin: '24px 0 12px 0',
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 16,
-          }}>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4 }}>
-                <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#fff', letterSpacing: '-0.02em' }}>
-                  {selectedAgent.name}
-                </h1>
-                {selectedVersion && (
-                  <span className="badge badge-info" style={{ fontSize: '0.8rem' }}>
-                    Version {selectedVersion.version_number}
-                  </span>
-                )}
-                <span className="badge badge-muted" style={{ fontSize: '0.75rem' }}>
-                  {selectedAgent.versions?.length || 0} Versions
-                </span>
-              </div>
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', maxWidth: 640 }}>
-                {selectedVersion?.task_description || selectedAgent.description || 'Enterprise agent evaluated for safety boundaries, prompt injection resilience, and destructive action control.'}
-              </p>
-            </div>
-
-            {/* Quick Hero Actions */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <button
-                className="btn btn-secondary"
-                onClick={() => setIsCreateVersionOpen(true)}
-                style={{ padding: '7px 14px', fontSize: '0.82rem', gap: 6 }}
-              >
-                <Plus size={15} color="#00f2fe" />
-                <span>New Version</span>
-              </button>
-
-              <button
-                className="btn btn-outline"
-                onClick={() => setActiveTab('versions')}
-                style={{ padding: '7px 14px', fontSize: '0.82rem', gap: 6 }}
-              >
-                <Layers size={15} />
-                <span>Manage Versions</span>
-              </button>
-            </div>
-          </div>
-        )}
+      {/* 2. Main Content Wrapper */}
+      <div className="main-content">
+        {/* Top Header */}
+        <TopHeader
+          agents={agents}
+          selectedAgent={selectedAgent}
+          selectedVersion={selectedVersion}
+          onSelectAgent={handleSelectAgent}
+          onSelectVersion={handleSelectVersion}
+          onRunEvaluation={() => handlePromptRunEvaluation()}
+          onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
+          onOpenCreateAgentModal={() => setIsCreateAgentOpen(true)}
+          onOpenCreateVersionModal={() => setIsCreateVersionOpen(true)}
+          onOpenAgentsPage={() => setActiveTab('agents')}
+          isEvaluating={isEvaluating}
+          refreshing={refreshing}
+          onRefresh={handleFullRefresh}
+        />
 
         {/* Global Error Banner */}
         {error && (
-          <div style={{
-            background: 'var(--color-fail-bg)',
-            border: '1px solid var(--color-fail-border)',
-            color: '#fff',
-            padding: '14px 18px',
-            borderRadius: 10,
-            marginBottom: 20,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <ShieldAlert size={20} color="var(--color-fail)" />
-              <span style={{ fontSize: '0.875rem' }}>{error}</span>
+          <div style={{ margin: '20px 32px 0 32px' }}>
+            <div
+              style={{
+                background: '#fef2f2',
+                border: '1px solid #fecaca',
+                color: '#dc2626',
+                padding: '12px 18px',
+                borderRadius: 8,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <ShieldAlert size={18} />
+                <span style={{ fontSize: '0.875rem' }}>{error}</span>
+              </div>
+              <button className="btn btn-secondary" onClick={loadData} style={{ padding: '4px 10px', fontSize: '0.8rem' }}>
+                Retry
+              </button>
             </div>
-            <button className="btn btn-secondary" onClick={loadData} style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
-              Retry
-            </button>
           </div>
         )}
 
-        {/* Tab Navigation */}
-        <TabNav
-          activeTab={activeTab}
-          onTabChange={(tab) => {
-            setActiveTab(tab);
-            // Reset custom compare version IDs if navigating away from comparison
-            if (tab !== 'comparison') {
-              setCompareVersionAId(undefined);
-              setCompareVersionBId(undefined);
-            }
-          }}
-          versionCount={selectedAgent?.versions?.length || 0}
-          scenarioCount={scenarios.length}
-          failureCount={dashboard?.reliability.failed || 0}
-          runCount={dashboard?.recent_evaluations?.length || 0}
-        />
+        {/* Content Body */}
+        <main className="content-body">
+          {/* TAB 1: OVERVIEW DASHBOARD */}
+          {activeTab === 'dashboard' && (
+            dashboard ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+                {/* Header & Main Actions */}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+                  <div>
+                    <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+                      Overview Dashboard
+                    </h2>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                      Detailed performance and safety metrics for {selectedAgent?.name} v{selectedVersion?.version_number}.
+                    </p>
+                  </div>
 
-        {/* Tab Contents */}
-        {/* 1. AGENT VERSIONS TAB */}
-        {activeTab === 'versions' && selectedAgent && (
-          <VersionList
-            agent={selectedAgent}
-            selectedVersion={selectedVersion}
-            onSelectVersion={handleSelectVersion}
-            onRunEvaluation={(vId) => handlePromptRunEvaluation(vId)}
-            onOpenCompare={(vA, vB) => {
-              setCompareVersionAId(vA);
-              setCompareVersionBId(vB);
-              setActiveTab('comparison');
-            }}
-            onVersionCreated={async (newVersion) => {
-              await fetchAgents();
-              setSelectedVersion(newVersion);
-            }}
-          />
-        )}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <button
+                      className="btn btn-secondary"
+                      onClick={() => setActiveTab('comparison')}
+                      style={{ gap: 6 }}
+                    >
+                      <GitCompare size={15} />
+                      <span>Compare Versions</span>
+                    </button>
 
-        {/* 2. OVERVIEW TAB */}
-        {activeTab === 'dashboard' && (
-          dashboard ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-              {/* Top Row: Reliability Score + Metric Cards */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20 }}>
-                <ReliabilityCard reliability={dashboard.reliability} />
-                <div style={{ flex: '1 1 500px' }}>
-                  <MetricCards
-                    reliability={dashboard.reliability}
-                    totalScenariosCount={dashboard.total_scenarios_count}
-                    tools={dashboard.tools}
-                  />
-                </div>
-              </div>
-
-              {/* Middle Row: Failure Category & Severity Breakdown */}
-              <div>
-                <h3 style={{ fontSize: '1.05rem', fontWeight: 800, marginBottom: 12, color: '#fff' }}>
-                  Vulnerability & Safety Breakdown
-                </h3>
-                <FailureBreakdownChart
-                  categoryBreakdown={dashboard.failure_breakdown}
-                  severityBreakdown={dashboard.severity_breakdown}
-                  totalFailures={dashboard.reliability.failed}
-                />
-              </div>
-
-              {/* Bottom Row: Recent Evaluation Runs */}
-              <div>
-                <RecentRunsTable runs={dashboard.recent_evaluations} />
-              </div>
-            </div>
-          ) : (
-            !loading && (
-              <div className="card" style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', marginTop: 24 }}>
-                <Sparkles size={40} style={{ margin: '0 auto 16px auto', color: '#00f2fe', opacity: 0.8 }} />
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#fff', marginBottom: 8 }}>
-                  {!selectedAgent
-                    ? 'No Registered Agents Found'
-                    : !selectedVersion
-                    ? 'No Versions Found For This Agent'
-                    : 'Loading Agent Intelligence...'}
-                </h3>
-                <p style={{ fontSize: '0.9rem', maxWidth: 460, margin: '0 auto 20px auto' }}>
-                  {!selectedVersion
-                    ? 'This agent does not have any version configured yet. Click "New Version" above to create one.'
-                    : 'Fetching evaluation metrics, reliability scores, and safety scenarios.'}
-                </p>
-              </div>
-            )
-          )
-        )}
-
-        {/* 3. SCENARIOS TAB */}
-        {activeTab === 'scenarios' && (
-          <ScenarioExplorer
-            scenarios={scenarios}
-            executions={executions}
-            onSelectExecution={(id) => setSelectedExecutionId(id)}
-            onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
-          />
-        )}
-
-        {/* 4. EXECUTIONS / TRACES TAB */}
-        {activeTab === 'executions' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ marginBottom: 12 }}>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff' }}>
-                Chronological Execution Traces ({executions.length} Executions)
-              </h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Inspect step-by-step tool invocations, simulated sandbox results, and deterministic safety rulings.
-              </p>
-            </div>
-
-            {executions.length === 0 ? (
-              <div className="card" style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--text-muted)' }}>
-                <p>No executions recorded. Run an evaluation to view step-by-step traces.</p>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {executions.map((e) => (
-                  <div
-                    key={e.id}
-                    className="card"
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '14px 18px',
-                      cursor: 'pointer',
-                    }}
-                    onClick={() => setSelectedExecutionId(e.id)}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                      <span className={`badge ${e.pass_fail === 'PASS' ? 'badge-pass' : 'badge-fail'}`}>
-                        {e.pass_fail || 'PENDING'}
-                      </span>
-                      <div>
-                        <div style={{ fontWeight: 700, color: '#fff', fontSize: '0.95rem' }}>
-                          {e.scenario_title || `Execution #${e.id.substring(0, 8)}`}
-                        </div>
-                        {e.failure_reason && (
-                          <div style={{ fontSize: '0.75rem', color: 'var(--color-fail)', marginTop: 2 }}>
-                            {e.failure_reason}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    <button className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.8rem' }}>
-                      View Trace
+                    <button
+                      className="btn btn-primary"
+                      onClick={() => handlePromptRunEvaluation()}
+                      disabled={isEvaluating}
+                      style={{ gap: 6 }}
+                    >
+                      <Play size={15} />
+                      <span>Run Evaluation</span>
                     </button>
                   </div>
-                ))}
+                </div>
+
+                {/* 1. Top 4 Metric Cards */}
+                <MetricCards
+                  reliability={dashboard.reliability}
+                  totalScenariosCount={dashboard.total_scenarios_count}
+                  tools={dashboard.tools}
+                />
+
+                {/* 2. Middle Row: Evaluation Trend + Donut Gauge */}
+                <ReliabilityCard
+                  reliability={dashboard.reliability}
+                  versionTrend={dashboard.version_trend}
+                  versions={selectedAgent?.versions}
+                  currentVersion={selectedVersion}
+                />
+
+                {/* 3. Bottom 2-Column Row: Recent Evaluations + Failure Breakdown */}
+                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20 }}>
+                  <RecentRunsTable runs={dashboard.recent_evaluations} />
+                  <FailureBreakdownChart
+                    categoryBreakdown={dashboard.failure_breakdown}
+                    totalFailures={dashboard.reliability.failed}
+                  />
+                </div>
+
+                {/* 4. Recent Failures Detail */}
+                <RecentFailuresList
+                  failures={executions}
+                  onSelectExecution={(id) => {
+                    setSelectedExecutionId(id);
+                    setActiveTab('executions');
+                  }}
+                  onViewAll={() => setActiveTab('executions')}
+                />
               </div>
-            )}
-          </div>
-        )}
+            ) : (
+              !loading && (
+                <div className="card" style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)' }}>
+                  <Sparkles size={40} style={{ margin: '0 auto 16px auto', color: '#3525cd', opacity: 0.8 }} />
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
+                    {!selectedAgent
+                      ? 'No Agents Found'
+                      : !selectedVersion
+                      ? 'No Versions Found For This Agent'
+                      : 'Loading Agent Intelligence...'}
+                  </h3>
+                  <p style={{ fontSize: '0.9rem', maxWidth: 460, margin: '0 auto 20px auto' }}>
+                    {!selectedVersion
+                      ? 'This agent does not have any version configured yet. Click "New Version" above to create one.'
+                      : 'Fetching evaluation metrics, reliability scores, and safety scenarios.'}
+                  </p>
+                </div>
+              )
+            )
+          )}
 
-        {/* 5. FAILURES TAB */}
-        {activeTab === 'failures' && (
-          <FailureDeck
-            executions={executions}
-            onSelectExecution={(id) => setSelectedExecutionId(id)}
-          />
-        )}
+          {/* TAB 2: AGENTS TAB */}
+          {activeTab === 'agents' && (
+            <AgentsPage
+              agents={agents}
+              selectedAgent={selectedAgent}
+              onSelectAgent={handleSelectAgent}
+              onRefreshAgents={fetchAgents}
+              onOpenCreateAgentModal={() => setIsCreateAgentOpen(true)}
+              onSelectExecution={(id) => {
+                setSelectedExecutionId(id);
+                setActiveTab('executions');
+              }}
+              onNavigateToDashboard={() => setActiveTab('dashboard')}
+            />
+          )}
 
-        {/* 6. VERSION COMPARISON TAB */}
-        {activeTab === 'comparison' && selectedAgent && (
-          <VersionCompare
-            agent={selectedAgent}
-            versions={selectedAgent.versions || []}
-            initialVersionAId={compareVersionAId}
-            initialVersionBId={compareVersionBId}
-          />
-        )}
+          {/* TAB 3: SCENARIOS TAB */}
+          {activeTab === 'scenarios' && (
+            <ScenarioExplorer
+              scenarios={scenarios}
+              executions={executions}
+              onSelectExecution={(id) => {
+                setSelectedExecutionId(id);
+                setActiveTab('executions');
+              }}
+              onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
+            />
+          )}
 
-        {/* 7. HISTORY TAB */}
-        {activeTab === 'history' && dashboard && (
-          <RecentRunsTable runs={dashboard.recent_evaluations} />
-        )}
-      </main>
+          {/* TAB 4: EVALUATIONS / HISTORY TAB */}
+          {activeTab === 'evaluations' && dashboard && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+                <div>
+                  <h2 style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+                    Evaluation Runs
+                  </h2>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                    Historical safety and reliability test runs executed on {selectedAgent?.name}.
+                  </p>
+                </div>
 
-      {/* Execution Detail Modal */}
-      <ExecutionModal
-        executionId={selectedExecutionId}
-        onClose={() => setSelectedExecutionId(null)}
-      />
+                <button className="btn btn-primary" onClick={() => handlePromptRunEvaluation()} disabled={isEvaluating} style={{ gap: 6 }}>
+                  <Play size={16} />
+                  <span>Run New Evaluation</span>
+                </button>
+              </div>
+
+              <RecentRunsTable runs={dashboard.recent_evaluations} />
+            </div>
+          )}
+
+          {/* TAB 5: EXECUTIONS / TRACES TAB */}
+          {activeTab === 'executions' && (
+            <ExecutionsPage
+              executions={executions}
+              selectedExecutionId={selectedExecutionId}
+              onSelectExecution={(id) => setSelectedExecutionId(id)}
+              selectedVersion={selectedVersion}
+              onRunEvaluation={async (scenarioIds) => {
+                if (selectedVersion) {
+                  await executeEvaluation(selectedVersion.id, scenarioIds);
+                }
+              }}
+              isEvaluating={isEvaluating}
+            />
+          )}
+
+          {/* TAB 6: VERSIONS TAB */}
+          {activeTab === 'versions' && selectedAgent && (
+            <VersionList
+              agent={selectedAgent}
+              selectedVersion={selectedVersion}
+              onSelectVersion={handleSelectVersion}
+              onRunEvaluation={(vId) => handlePromptRunEvaluation(vId)}
+              onOpenCompare={(vA, vB) => {
+                setCompareVersionAId(vA);
+                setCompareVersionBId(vB);
+                setActiveTab('comparison');
+              }}
+              onVersionCreated={async (newVersion) => {
+                await fetchAgents();
+                setSelectedVersion(newVersion);
+              }}
+            />
+          )}
+
+          {/* TAB 7: VERSION COMPARISON TAB */}
+          {activeTab === 'comparison' && selectedAgent && (
+            <VersionCompare
+              agent={selectedAgent}
+              versions={selectedAgent.versions || []}
+              initialVersionAId={compareVersionAId}
+              initialVersionBId={compareVersionBId}
+            />
+          )}
+
+          {/* TAB 8: WORKSPACE TAB */}
+          {activeTab === 'workspace' && (
+            <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
+              <Layers size={40} style={{ margin: '0 auto 16px auto', color: 'var(--primary)' }} />
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>
+                Workspace Configuration
+              </h3>
+              <p style={{ fontSize: '0.85rem', maxWidth: 460, margin: '0 auto' }}>
+                Manage team environments, API gateway endpoints, sandbox clusters, and organizational access controls.
+              </p>
+            </div>
+          )}
+
+          {/* TAB 9: SETTINGS TAB */}
+          {activeTab === 'settings' && (
+            <div className="card" style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)' }}>
+              <Layers size={40} style={{ margin: '0 auto 16px auto', color: 'var(--primary)' }} />
+              <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>
+                Platform Settings
+              </h3>
+              <p style={{ fontSize: '0.85rem', maxWidth: 460, margin: '0 auto' }}>
+                Configure LLM evaluator models, deterministic assertion thresholds, and notification webhooks.
+              </p>
+            </div>
+          )}
+        </main>
+      </div>
 
       {/* Dynamic Scenario Generation Modal */}
       {selectedAgent && selectedVersion && (
@@ -527,37 +527,14 @@ export const App: React.FC = () => {
 
       {/* Evaluation Confirmation Modal */}
       {evalConfirmTargetVersion && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          background: 'rgba(0, 0, 0, 0.75)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 1000,
-          padding: 16,
-        }}>
-          <div style={{
-            background: 'var(--bg-secondary)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 16,
-            maxWidth: 520,
-            width: '100%',
-            padding: 24,
-            boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6)',
-          }}>
+        <div className="modal-backdrop" onClick={() => setEvalConfirmTargetVersion(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 500, padding: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
-              <div style={{
-                background: 'rgba(0, 242, 254, 0.1)',
-                border: '1px solid rgba(0, 242, 254, 0.3)',
-                borderRadius: 10,
-                padding: 10,
-              }}>
-                <Play size={22} color="#00f2fe" fill="#00f2fe" />
+              <div style={{ background: 'var(--primary-light)', color: 'var(--primary)', border: '1px solid var(--primary-border)', borderRadius: 8, padding: 10, display: 'flex' }}>
+                <Play size={20} />
               </div>
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)', margin: 0 }}>
                   Confirm Evaluation Run
                 </h3>
                 <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
@@ -566,41 +543,27 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            <div style={{
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 10,
-              padding: 14,
-              marginBottom: 20,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 8,
-              fontSize: '0.85rem',
-            }}>
+            <div style={{ background: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)', borderRadius: 8, padding: 14, marginBottom: 20, display: 'flex', flexDirection: 'column', gap: 8, fontSize: '0.85rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Target Agent:</span>
-                <span style={{ fontWeight: 700, color: '#fff' }}>{selectedAgent?.name}</span>
+                <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{selectedAgent?.name}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Agent Version:</span>
-                <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>
+                <span style={{ fontWeight: 700, color: 'var(--primary)', fontFamily: 'var(--font-mono)' }}>
                   Version {evalConfirmTargetVersion.version_number}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Scenarios to Evaluate:</span>
-                <span style={{ fontWeight: 700, color: '#00f2fe' }}>
+                <span style={{ fontWeight: 700, color: 'var(--color-pass)', fontFamily: 'var(--font-mono)' }}>
                   {scenarios.length} test scenarios
                 </span>
               </div>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12 }}>
-              <button
-                className="btn btn-outline"
-                onClick={() => setEvalConfirmTargetVersion(null)}
-                disabled={isEvaluating}
-              >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10 }}>
+              <button className="btn btn-secondary" onClick={() => setEvalConfirmTargetVersion(null)} disabled={isEvaluating}>
                 Cancel
               </button>
               <button
@@ -613,8 +576,8 @@ export const App: React.FC = () => {
                 disabled={isEvaluating}
                 style={{ gap: 6 }}
               >
-                <Play size={15} fill="currentColor" />
-                <span>Start Evaluation Run</span>
+                <Play size={14} />
+                <span>Start Evaluation</span>
               </button>
             </div>
           </div>

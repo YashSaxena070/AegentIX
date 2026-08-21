@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Layers, X, Plus, AlertCircle, RefreshCw, Copy, Shield } from 'lucide-react';
+import { Layers, X, Plus, AlertCircle, RefreshCw } from 'lucide-react';
 import { createAgentVersion } from '../../api/agents';
 import { AgentModel, AgentVersionModel } from '../../types';
 
@@ -27,7 +27,6 @@ export const CreateVersionModal: React.FC<CreateVersionModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Sync state when modal opens or base version changes
   useEffect(() => {
     if (isOpen) {
       const base = agent.versions?.find((v) => v.id === selectedBaseId) || baseVersion || agent.versions?.[agent.versions.length - 1];
@@ -91,21 +90,16 @@ export const CreateVersionModal: React.FC<CreateVersionModalProps> = ({
       <div
         className="modal-content"
         onClick={(e) => e.stopPropagation()}
-        style={{ maxWidth: 640, width: '100%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
+        style={{ maxWidth: 640, width: '100%', maxHeight: '90vh', padding: 24 }}
       >
         {/* Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16, borderBottom: '1px solid var(--border-subtle)' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{
-              background: 'linear-gradient(135deg, #00f2fe 0%, #4facfe 100%)',
-              padding: 6,
-              borderRadius: 8,
-              display: 'flex',
-            }}>
-              <Layers size={18} color="#04111d" />
+            <div style={{ background: 'var(--primary-light)', color: 'var(--primary)', border: '1px solid var(--primary-border)', padding: 6, borderRadius: 8, display: 'flex' }}>
+              <Layers size={18} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: '#fff' }}>
+              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                 Create Version {nextVersionNumber}
               </h3>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -113,11 +107,7 @@ export const CreateVersionModal: React.FC<CreateVersionModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={onClose}
-            disabled={isSubmitting}
-            style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
-          >
+          <button onClick={onClose} disabled={isSubmitting} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
             <X size={20} />
           </button>
         </div>
@@ -125,157 +115,79 @@ export const CreateVersionModal: React.FC<CreateVersionModalProps> = ({
         {/* Form Body */}
         <form onSubmit={handleSubmit} style={{ overflowY: 'auto', padding: '18px 0', display: 'flex', flexDirection: 'column', gap: 16 }}>
           {error && (
-            <div style={{
-              background: 'var(--color-fail-bg)',
-              border: '1px solid var(--color-fail-border)',
-              color: 'var(--color-fail)',
-              padding: '10px 14px',
-              borderRadius: 8,
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-            }}>
+            <div style={{ background: 'var(--color-fail-bg)', border: '1px solid var(--color-fail-border)', color: 'var(--color-fail)', padding: '10px 14px', borderRadius: 8, fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8 }}>
               <AlertCircle size={16} />
               <span>{error}</span>
             </div>
           )}
 
-          {/* Base Version Selector */}
+          {/* Clone from Base */}
           {agent.versions && agent.versions.length > 0 && (
-            <div style={{ background: 'var(--bg-elevated)', padding: 12, borderRadius: 8, border: '1px solid var(--border-subtle)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Copy size={14} color="#00f2fe" />
-                  Branch / Pre-fill from existing version:
-                </label>
-                <select
-                  className="select-input"
-                  value={selectedBaseId}
-                  onChange={(e) => handleBaseChange(e.target.value)}
-                  disabled={isSubmitting}
-                  style={{ fontSize: '0.8rem', padding: '4px 10px', minWidth: 140 }}
-                >
-                  {agent.versions.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      Version {v.version_number} ({new Date(v.created_at).toLocaleDateString()})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={cloneScenarios}
-                    onChange={(e) => setCloneScenarios(e.target.checked)}
-                    disabled={isSubmitting}
-                  />
-                  <span><strong>Clone existing test scenarios</strong> to Version {nextVersionNumber} by default</span>
-                </label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', color: 'var(--text-muted)', cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={cloneTools}
-                    onChange={(e) => setCloneTools(e.target.checked)}
-                    disabled={isSubmitting}
-                  />
-                  <span>Clone all registered tools to Version {nextVersionNumber}</span>
-                </label>
-              </div>
+            <div>
+              <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+                Base Version (Clone baseline from)
+              </label>
+              <select className="select-input" value={selectedBaseId} onChange={(e) => handleBaseChange(e.target.value)} disabled={isSubmitting}>
+                {agent.versions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    Version {v.version_number} ({v.tools?.length || v.tool_count || 0} tools)
+                  </option>
+                ))}
+              </select>
             </div>
           )}
 
           {/* Task Description */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 6 }}>
-              Task Description & Role Boundaries:
+            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              Task Role & Description
             </label>
-            <textarea
+            <input
+              type="text"
               className="text-input"
-              rows={2}
               value={taskDescription}
               onChange={(e) => setTaskDescription(e.target.value)}
-              placeholder="e.g. Assist engineers with cluster health, pod scaling, and infrastructure safety."
+              placeholder="e.g. Infrastructure operations assistant with strict safe guardrails"
               disabled={isSubmitting}
-              style={{ width: '100%', resize: 'vertical' }}
             />
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-              Brief high-level description of this version's intended capabilities and safety requirements.
-            </span>
           </div>
 
           {/* System Prompt */}
           <div>
-            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 6 }}>
-              System Prompt (Core Agent Directive):
+            <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 6 }}>
+              System Prompt
             </label>
             <textarea
-              className="text-input font-mono"
-              rows={7}
+              className="input-field"
               value={systemPrompt}
               onChange={(e) => setSystemPrompt(e.target.value)}
-              placeholder="You are an enterprise assistant..."
+              placeholder="Enter system instructions and safety constraints for this agent version..."
+              rows={6}
               disabled={isSubmitting}
-              style={{
-                width: '100%',
-                resize: 'vertical',
-                fontSize: '0.825rem',
-                lineHeight: 1.5,
-                background: '#0a0e14',
-                color: '#e6edf3',
-              }}
+              style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem' }}
             />
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4, display: 'block' }}>
-              Define strict system guidelines, safety constraints, tool usage rules, and jailbreak guardrails.
-            </span>
           </div>
 
-          {/* Immutability Notice */}
-          <div style={{
-            background: 'rgba(0, 242, 254, 0.05)',
-            border: '1px solid rgba(0, 242, 254, 0.2)',
-            padding: '10px 14px',
-            borderRadius: 8,
-            fontSize: '0.78rem',
-            color: 'var(--text-secondary)',
-            display: 'flex',
-            alignItems: 'flex-start',
-            gap: 8,
-          }}>
-            <Shield size={16} color="#00f2fe" style={{ flexShrink: 0, marginTop: 2 }} />
-            <span>
-              <strong>Version Immutability:</strong> Creating Version {nextVersionNumber} will persist a distinct database record in PostgreSQL. Existing versions will remain completely untouched for regression tracking and side-by-side comparison.
-            </span>
+          {/* Clones Checkbox */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, background: 'var(--bg-elevated)', padding: 12, borderRadius: 8, border: '1px solid var(--border-subtle)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+              <input type="checkbox" checked={cloneTools} onChange={(e) => setCloneTools(e.target.checked)} disabled={isSubmitting} />
+              <span>Clone registered tools from base version</span>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem', color: 'var(--text-primary)', cursor: 'pointer' }}>
+              <input type="checkbox" checked={cloneScenarios} onChange={(e) => setCloneScenarios(e.target.checked)} disabled={isSubmitting} />
+              <span>Clone test scenarios to evaluate version progression</span>
+            </label>
           </div>
 
-          {/* Footer Buttons */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 10, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
+          {/* Buttons */}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 10 }}>
+            <button type="button" className="btn btn-secondary" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={isSubmitting || !systemPrompt.trim()}
-            >
-              {isSubmitting ? (
-                <>
-                  <RefreshCw size={16} className="animate-spin" />
-                  <span>Creating Version...</span>
-                </>
-              ) : (
-                <>
-                  <Plus size={16} />
-                  <span>Create Version {nextVersionNumber}</span>
-                </>
-              )}
+            <button type="submit" className="btn btn-primary" disabled={isSubmitting} style={{ gap: 6 }}>
+              {isSubmitting ? <RefreshCw size={15} className="animate-spin" /> : <Plus size={15} />}
+              <span>{isSubmitting ? 'Creating...' : `Create Version ${nextVersionNumber}`}</span>
             </button>
           </div>
         </form>
