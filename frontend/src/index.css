@@ -201,20 +201,51 @@ body {
 }
 
 /* Form Elements */
-.select-input, .text-input {
-  background: var(--bg-secondary);
+.select-input,
+.text-input,
+.input-field,
+input[type="text"],
+input[type="number"],
+input[type="search"],
+input[type="password"],
+textarea,
+select {
+  background: var(--bg-primary);
   color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-medium);
   border-radius: 8px;
-  padding: 8px 12px;
+  padding: 10px 14px;
   font-size: 0.875rem;
   font-family: var(--font-sans);
   outline: none;
-  transition: border-color 0.15s;
+  width: 100%;
+  transition: all 0.15s ease-in-out;
 }
 
-.select-input:focus, .text-input:focus {
-  border-color: var(--border-focus);
+.input-field::placeholder,
+.text-input::placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+.select-input:focus,
+.text-input:focus,
+.input-field:focus,
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="search"]:focus,
+input[type="password"]:focus,
+textarea:focus,
+select:focus {
+  border-color: var(--cyan-primary);
+  box-shadow: 0 0 0 3px rgba(0, 242, 254, 0.18);
+}
+
+.select-input option {
+  background: var(--bg-card);
+  color: var(--text-primary);
 }
 
 /* Modal Backdrop */
