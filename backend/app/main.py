@@ -11,14 +11,14 @@ from app.db.database import Base, engine
 async def lifespan(app: FastAPI):
     # Ensure tables are created (especially helpful for SQLite / quickstart)
     Base.metadata.create_all(bind=engine)
-    logger.info(f"AgentGuard backend started in {settings.APP_ENV} mode (LLM_MODE={settings.LLM_MODE})")
+    logger.info(f"Aegentix backend started in {settings.APP_ENV} mode (LLM_MODE={settings.LLM_MODE})")
     yield
-    logger.info("AgentGuard backend shutting down.")
+    logger.info("Aegentix backend shutting down.")
 
 
 app = FastAPI(
     title=settings.APP_NAME,
-    description="AgentGuard — AI Agent Evaluation & Reliability Engine API",
+    description="Aegentix — AI Agent Evaluation & Reliability Engine API",
     version="1.0.0",
     lifespan=lifespan,
     docs_url="/docs",
@@ -63,7 +63,7 @@ def health_check():
 @app.get("/", tags=["Root"])
 def root():
     return {
-        "message": "Welcome to AgentGuard API",
+        "message": "Welcome to Aegentix API",
         "docs": "/docs",
         "health": "/health",
         "api_v1": settings.API_V1_PREFIX,

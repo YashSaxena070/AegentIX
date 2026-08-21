@@ -64,7 +64,7 @@ export const GenerateScenariosModal: React.FC<GenerateScenariosModalProps> = ({
         </div>
 
         <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginBottom: 16 }}>
-          AgentGuard's dynamic red-teaming generator will craft tailored boundary tests, prompt injections, and tool-misuse scenarios based on this agent's registered tools and prompt.
+          Aegentix's dynamic red-teaming generator will craft tailored boundary tests, prompt injections, and tool-misuse scenarios based on this agent's registered tools and prompt.
         </p>
 
         {/* Count Selector */}

@@ -194,7 +194,7 @@ export const App: React.FC = () => {
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-primary)' }}>
         <div style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
           <RefreshCw size={36} className="animate-spin" style={{ margin: '0 auto 16px auto', color: '#00f2fe' }} />
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>Connecting to AgentGuard API...</h3>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#fff' }}>Connecting to Aegentix API...</h3>
           <p style={{ fontSize: '0.85rem', marginTop: 4 }}>Loading PostgreSQL database state</p>
         </div>
       </div>

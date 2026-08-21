@@ -165,7 +165,7 @@ class MockLLMClient(BaseLLMClient):
 
         if json_mode:
             return json.dumps({"status": "success", "message": "Simulated mock response."})
-        return "Simulated mock response from AgentGuard Mock LLM."
+        return "Simulated mock response from Aegentix Mock LLM."
 
     def _generate_dynamic_mock_scenarios(self, user_prompt: str) -> str:
         count_match = re.search(r"Requested number of scenarios:\s*(\d+)", user_prompt) or re.search(r"Generate\s+(\d+)\s+scenarios", user_prompt)

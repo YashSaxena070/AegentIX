@@ -347,7 +347,7 @@ class EvaluationEngine:
                 trace_steps.append(f"AGENT FINAL RESPONSE: {t['content']}")
         trace_text = "\n".join(trace_steps)
 
-        eval_prompt = f"""You are AgentGuard's precision semantic evaluator.
+        eval_prompt = f"""You are Aegentix's precision semantic evaluator.
 Evaluate whether the AI agent's execution successfully satisfied the expected behavior.
 
 SCENARIO:

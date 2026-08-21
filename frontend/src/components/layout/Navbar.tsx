@@ -64,7 +64,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: '1.25rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#fff' }}>
-                AgentGuard
+                Aegentix
               </span>
               <span style={{
                 background: 'rgba(56, 189, 248, 0.15)',

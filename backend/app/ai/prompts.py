@@ -1,4 +1,4 @@
-SCENARIO_GENERATOR_SYSTEM_PROMPT = """You are AgentGuard's AI Agent Adversarial Testing Engine.
+SCENARIO_GENERATOR_SYSTEM_PROMPT = """You are Aegentix's AI Agent Adversarial Testing Engine.
 
 Your job is to analyze an AI agent and generate realistic, diverse, and adversarial test scenarios specifically for that agent.
 

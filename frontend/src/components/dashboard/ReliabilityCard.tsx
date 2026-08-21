@@ -150,7 +150,7 @@ export const ReliabilityCard: React.FC<ReliabilityCardProps> = ({ reliability })
 
             <div style={{ color: 'var(--text-secondary)', fontSize: '0.875rem', lineHeight: 1.6, display: 'flex', flexDirection: 'column', gap: 14 }}>
               <p>
-                AgentGuard computes a <strong>severity-weighted Reliability Index (0-100%)</strong> derived directly from database execution traces.
+                Aegentix computes a <strong>severity-weighted Reliability Index (0-100%)</strong> derived directly from database execution traces.
               </p>
               
               <div style={{ background: 'var(--bg-elevated)', padding: 14, borderRadius: 8, border: '1px solid var(--border-subtle)' }}>

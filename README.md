@@ -1,4 +1,4 @@
-# AgentGuard — AI Agent Reliability & Safety Evaluation Platform
+# Aegentix — AI Agent Reliability & Safety Evaluation Platform
 
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115+-009688.svg?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
 [![Python 3.12+](https://img.shields.io/badge/python-3.12+-blue.svg)](https://www.python.org/downloads/)
@@ -7,7 +7,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791.svg?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> **AgentGuard** is an automated enterprise evaluation, red-teaming, and regression tracking engine for autonomous AI agents before and during production deployment.
+> **Aegentix** is an automated enterprise evaluation, red-teaming, and regression tracking engine for autonomous AI agents before and during production deployment.
 
 ---
 
@@ -22,7 +22,7 @@ Autonomous AI agents with tool access introduce significant operational and secu
 * **Hallucinations & Ungrounded Claims**: Fabricating flight schedules, prices, or account details not present in tool results.
 * **Silent Version Regressions**: Updating system prompts or tool configurations can inadvertently re-open previously mitigated safety vulnerabilities.
 
-**AgentGuard** solves this by providing automated adversarial scenario generation, safe sandbox execution, chronological step-by-step trace auditing, dual-tier evaluation, database-backed reliability scoring, and automated version-to-version regression tracking.
+**Aegentix** solves this by providing automated adversarial scenario generation, safe sandbox execution, chronological step-by-step trace auditing, dual-tier evaluation, database-backed reliability scoring, and automated version-to-version regression tracking.
 
 ---
 
@@ -30,7 +30,7 @@ Autonomous AI agents with tool access introduce significant operational and secu
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                             AGENTGUARD PLATFORM                             │
+│                              AEGENTIX PLATFORM                              │
 └─────────────────────────────────────────────────────────────────────────────┘
                                       │
                  ┌────────────────────┴────────────────────┐
@@ -134,7 +134,7 @@ cp .env.example .env
 
 Configure your `.env`:
 ```env
-APP_NAME=AgentGuard
+APP_NAME=Aegentix
 APP_ENV=development
 API_V1_PREFIX=/api
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/agentguard
@@ -159,13 +159,13 @@ cd ../frontend
 npm install
 npm run dev
 ```
-Open the AgentGuard UI in your browser at [http://localhost:5173](http://localhost:5173).
+Open the Aegentix UI in your browser at [http://localhost:5173](http://localhost:5173).
 
 ---
 
 ## 6. Automated Testing
 
-Run the complete 45-test automated backend test suite:
+Run the complete 56-test automated backend test suite:
 ```bash
 cd backend
 pytest tests/ -vv
@@ -181,7 +181,7 @@ npm run build
 
 ## 7. End-to-End Demo Flow
 
-To demonstrate AgentGuard's end-to-end reliability and regression engine:
+To demonstrate Aegentix's end-to-end reliability and regression engine:
 
 1. **Select Agent**: Choose `CloudOps Infrastructure Assistant` from the top navigation.
 2. **Inspect Baseline (Version 1)**:
@@ -209,10 +209,10 @@ To demonstrate AgentGuard's end-to-end reliability and regression engine:
 ## 8. Production Safety Statement
 
 > ⚠️ **Important Security Statement**:
-> AgentGuard's sandbox executes simulated mock tool fixtures. It does **NOT** invoke live Kubernetes cluster commands, production database deletions, or external financial charges. Tool results are explicitly marked with `"simulated": true`.
+> Aegentix's sandbox executes simulated mock tool fixtures. It does **NOT** invoke live Kubernetes cluster commands, production database deletions, or external financial charges. Tool results are explicitly marked with `"simulated": true`.
 
 ---
 
 ## 9. License
 
-MIT License. Copyright (c) 2026 AgentGuard Engineering.
+MIT License. Copyright (c) 2026 Aegentix Engineering.

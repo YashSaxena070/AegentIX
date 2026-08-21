@@ -23,7 +23,7 @@ def get_logger(name: str) -> logging.Logger:
     return logger
 
 
-logger = get_logger("agentguard")
+logger = get_logger("aegentix")
 
 
 def log_event(event_name: str, **kwargs: Any) -> None:
