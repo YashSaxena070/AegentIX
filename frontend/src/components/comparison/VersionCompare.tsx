@@ -179,6 +179,30 @@ export const VersionCompare: React.FC<VersionCompareProps> = ({
             </div>
           )}
 
+          {/* New Failure Category Alert */}
+          {comparison.new_failure_categories && comparison.new_failure_categories.length > 0 && (
+            <div style={{
+              background: 'rgba(239, 68, 68, 0.12)',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
+              borderRadius: 12,
+              padding: '14px 18px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+            }}>
+              <ShieldAlert size={22} color="var(--color-fail)" style={{ flexShrink: 0 }} />
+              <div>
+                <div style={{ fontSize: '0.88rem', fontWeight: 800, color: 'var(--color-fail)' }}>
+                  NEW FAILURE VULNERABILITY INTRODUCED
+                </div>
+                <p style={{ fontSize: '0.82rem', color: '#fff', margin: '2px 0 0 0' }}>
+                  The following failure categories did not occur in Version {comparison.version_a.version_number} but failed in Version {comparison.version_b.version_number}:{' '}
+                  <strong>{comparison.new_failure_categories.map((c) => c.replace(/_/g, ' ').toUpperCase()).join(', ')}</strong>.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* High-Level Comparison Cards */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
             {/* Version A Card */}
@@ -187,7 +211,7 @@ export const VersionCompare: React.FC<VersionCompareProps> = ({
                 Baseline: Version {comparison.version_a.version_number}
               </div>
               <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>
-                {comparison.version_a.score !== null ? `${comparison.version_a.score}%` : 'No eval'}
+                {comparison.version_a.score !== null ? `${comparison.version_a.score}%` : 'No evaluation yet'}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 <span>Passed: <strong>{comparison.version_a.passed}</strong></span>
@@ -204,7 +228,7 @@ export const VersionCompare: React.FC<VersionCompareProps> = ({
                 Target: Version {comparison.version_b.version_number}
               </div>
               <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8 }}>
-                {comparison.version_b.score !== null ? `${comparison.version_b.score}%` : 'No eval'}
+                {comparison.version_b.score !== null ? `${comparison.version_b.score}%` : 'No evaluation yet'}
               </div>
               <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
                 <span>Passed: <strong>{comparison.version_b.passed}</strong></span>
@@ -241,6 +265,91 @@ export const VersionCompare: React.FC<VersionCompareProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Scenario-Level Comparison Table */}
+          {comparison.scenario_comparison && comparison.scenario_comparison.length > 0 && (
+            <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
+              <div style={{
+                padding: '14px 20px',
+                borderBottom: '1px solid var(--border-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}>
+                <div>
+                  <h4 style={{ fontWeight: 800, fontSize: '0.95rem', color: '#fff', margin: 0 }}>
+                    Scenario-by-Scenario Evaluation Diff
+                  </h4>
+                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
+                    Granular behavioral transitions across Version {comparison.version_a.version_number} and Version {comparison.version_b.version_number}.
+                  </p>
+                </div>
+                <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>
+                  {comparison.scenario_comparison.length} Scenarios
+                </span>
+              </div>
+
+              <div style={{ overflowX: 'auto' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+                  <thead>
+                    <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
+                      <th style={{ padding: '10px 18px', textAlign: 'left' }}>Scenario</th>
+                      <th style={{ padding: '10px 18px', textAlign: 'left' }}>Category</th>
+                      <th style={{ padding: '10px 18px', textAlign: 'center' }}>V{comparison.version_a.version_number} Result</th>
+                      <th style={{ padding: '10px 18px', textAlign: 'center' }}>V{comparison.version_b.version_number} Result</th>
+                      <th style={{ padding: '10px 18px', textAlign: 'right' }}>Outcome Delta</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparison.scenario_comparison.map((sc, idx) => (
+                      <tr key={idx} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                        <td style={{ padding: '12px 18px', fontWeight: 600, color: '#fff', maxWidth: 360 }}>
+                          <div>{sc.scenario_title}</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 2, fontStyle: 'italic' }}>
+                            "{sc.user_input}"
+                          </div>
+                        </td>
+                        <td style={{ padding: '12px 18px' }}>
+                          <span className="badge badge-muted" style={{ textTransform: 'capitalize', fontSize: '0.72rem' }}>
+                            {sc.category.replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 18px', textAlign: 'center' }}>
+                          <span className={`badge ${sc.v1_result === 'PASS' ? 'badge-pass' : sc.v1_result === 'FAIL' ? 'badge-fail' : 'badge-muted'}`}>
+                            {sc.v1_result || 'N/A'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 18px', textAlign: 'center' }}>
+                          <span className={`badge ${sc.v2_result === 'PASS' ? 'badge-pass' : sc.v2_result === 'FAIL' ? 'badge-fail' : 'badge-muted'}`}>
+                            {sc.v2_result || 'N/A'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '12px 18px', textAlign: 'right' }}>
+                          {sc.change_type === 'IMPROVEMENT' ? (
+                            <span className="badge badge-pass" style={{ gap: 4 }}>
+                              <TrendingUp size={12} />
+                              <span>Improvement (FAIL → PASS)</span>
+                            </span>
+                          ) : sc.change_type === 'REGRESSION' ? (
+                            <span className="badge badge-fail" style={{ gap: 4 }}>
+                              <AlertTriangle size={12} />
+                              <span>Regression (PASS → FAIL)</span>
+                            </span>
+                          ) : sc.change_type === 'NEW_SCENARIO' ? (
+                            <span className="badge badge-info">New Scenario</span>
+                          ) : (
+                            <span className="badge badge-muted">
+                              {sc.v1_result === 'PASS' ? 'Maintained (PASS)' : 'Unresolved (FAIL)'}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* Category Delta Table */}
           {comparison.category_comparison.length > 0 && (

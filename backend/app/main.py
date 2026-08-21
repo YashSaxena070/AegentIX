@@ -34,6 +34,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+from fastapi import Request, status
+from fastapi.responses import JSONResponse
+
+# Global exception handler for safe, normalized API error responses
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    logger.error(f"Unhandled server error on {request.method} {request.url.path}: {str(exc)}", exc_info=True)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "An internal server error occurred while processing your request."},
+    )
+
 # Include API Router
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
 

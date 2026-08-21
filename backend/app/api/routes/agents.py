@@ -17,14 +17,27 @@ router = APIRouter(prefix="/agents", tags=["Agents"])
 @router.post("", response_model=AgentDetailResponse, status_code=status.HTTP_201_CREATED)
 def create_agent(payload: AgentCreate, db: Session = Depends(get_db)):
     agent = AgentService.create_agent(db, payload)
+    versions_resp = [
+        AgentVersionResponse(
+            id=v.id,
+            agent_id=v.agent_id,
+            version_number=v.version_number,
+            system_prompt=v.system_prompt,
+            task_description=v.task_description,
+            created_at=v.created_at,
+            tool_count=len(v.tools),
+            scenario_count=len(v.scenarios),
+        )
+        for v in agent.versions
+    ]
     return AgentDetailResponse(
         id=agent.id,
         name=agent.name,
         description=agent.description,
         created_at=agent.created_at,
         updated_at=agent.updated_at,
-        version_count=0,
-        versions=[],
+        version_count=len(agent.versions),
+        versions=versions_resp,
     )
 
 

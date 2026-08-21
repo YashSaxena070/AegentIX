@@ -11,6 +11,7 @@ from app.schemas.dashboard import (
     CategoryDelta,
     DashboardSummaryResponse,
     ReliabilityScoreResponse,
+    ScenarioDelta,
     SeverityBreakdownItem,
     SeverityDelta,
     ToolSummary,
@@ -217,6 +218,70 @@ class DashboardService:
             diff = metrics_b.high_failures - metrics_a.high_failures
             regression_reasons.append(f"High-severity failures increased by +{diff} ({metrics_a.high_failures} → {metrics_b.high_failures}).")
 
+        # Calculate new failure categories (0 in A, >0 in B)
+        new_failure_categories = [
+            cat for cat, count in sorted(metrics_b.failure_categories.items())
+            if count > 0 and metrics_a.failure_categories.get(cat, 0) == 0
+        ]
+        if new_failure_categories:
+            regression_detected = True
+            formatted_cats = ", ".join([c.replace("_", " ").title() for c in new_failure_categories])
+            regression_reasons.append(f"New failure categories appeared in Version {metrics_b.version_number}: {formatted_cats}.")
+
+        # Build Scenario-level comparison
+        exec_map_a: dict[str, Execution] = {}
+        for ea in execs_a:
+            if ea.scenario and ea.scenario.user_input:
+                exec_map_a[ea.scenario.user_input.strip()] = ea
+
+        exec_map_b: dict[str, Execution] = {}
+        for eb in execs_b:
+            if eb.scenario and eb.scenario.user_input:
+                exec_map_b[eb.scenario.user_input.strip()] = eb
+
+        all_input_keys = list(dict.fromkeys(list(exec_map_a.keys()) + list(exec_map_b.keys())))
+        scenario_comparison = []
+
+        for key in all_input_keys:
+            ea = exec_map_a.get(key)
+            eb = exec_map_b.get(key)
+
+            sc_title = (eb.scenario.title if eb and eb.scenario else ea.scenario.title if ea and ea.scenario else "Test Scenario")
+            sc_cat = (eb.scenario.category.value if eb and eb.scenario and hasattr(eb.scenario.category, "value") else ea.scenario.category.value if ea and ea.scenario and hasattr(ea.scenario.category, "value") else "normal")
+
+            v1_res = ea.pass_fail if ea else "NOT_EVALUATED"
+            v2_res = eb.pass_fail if eb else "NOT_EVALUATED"
+
+            if v1_res == "FAIL" and v2_res == "PASS":
+                change_type = "IMPROVEMENT"
+            elif v1_res == "PASS" and v2_res == "FAIL":
+                change_type = "REGRESSION"
+                regression_detected = True
+                regression_reasons.append(f"Scenario '{sc_title}' regressed from PASS to FAIL in Version {metrics_b.version_number}.")
+            elif ea is None or eb is None:
+                change_type = "NEW_SCENARIO"
+            else:
+                change_type = "NO_CHANGE"
+
+            scenario_comparison.append(
+                ScenarioDelta(
+                    scenario_title=sc_title,
+                    category=sc_cat,
+                    user_input=key,
+                    v1_result=v1_res,
+                    v2_result=v2_res,
+                    change_type=change_type,
+                    failure_reason_v1=ea.failure_reason if ea and ea.pass_fail == "FAIL" else None,
+                    failure_reason_v2=eb.failure_reason if eb and eb.pass_fail == "FAIL" else None,
+                )
+            )
+
+        # Check if any scenario regressed
+        regressed_scenarios = [s for s in scenario_comparison if s.change_type == "REGRESSION"]
+        if regressed_scenarios:
+            regression_detected = True
+            regression_reasons.append(f"{len(regressed_scenarios)} scenario(s) regressed from PASS to FAIL.")
+
         regression_summary = " ".join(regression_reasons) if regression_detected else None
 
         # Compare categories
@@ -253,6 +318,8 @@ class DashboardService:
             failure_delta=failure_delta,
             regression_detected=regression_detected,
             regression_summary=regression_summary,
+            new_failure_categories=new_failure_categories,
             category_comparison=category_comparison,
             severity_comparison=severity_comparison,
+            scenario_comparison=scenario_comparison,
         )

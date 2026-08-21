@@ -27,6 +27,10 @@ export const TraceViewer: React.FC<TraceViewerProps> = ({ traces }) => {
         return <CheckCircle size={14} color="#10b981" />;
       case 'evaluation':
         return <ShieldCheck size={14} color="#00f2fe" />;
+      case 'execution_error':
+        return <ShieldAlert size={14} color="var(--color-fail)" />;
+      case 'system':
+        return <HelpCircle size={14} color="#eab308" />;
       default:
         return <HelpCircle size={14} color="#94a3b8" />;
     }
@@ -44,6 +48,10 @@ export const TraceViewer: React.FC<TraceViewerProps> = ({ traces }) => {
         return '#10b981';
       case 'evaluation':
         return '#00f2fe';
+      case 'execution_error':
+        return 'var(--color-fail)';
+      case 'system':
+        return '#eab308';
       default:
         return '#94a3b8';
     }

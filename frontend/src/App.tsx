@@ -10,6 +10,7 @@ import { FailureDeck } from './components/failures/FailureDeck';
 import { VersionCompare } from './components/comparison/VersionCompare';
 import { VersionList } from './components/versions/VersionList';
 import { CreateVersionModal } from './components/versions/CreateVersionModal';
+import { CreateAgentModal } from './components/agents/CreateAgentModal';
 import { ExecutionModal } from './components/executions/ExecutionModal';
 import { GenerateScenariosModal } from './components/scenarios/GenerateScenariosModal';
 import { listAgents } from './api/agents';
@@ -23,7 +24,7 @@ import {
   ExecutionSummaryModel,
   ScenarioModel,
 } from './types';
-import { RefreshCw, ShieldAlert, Sparkles, Play, Plus, Layers } from 'lucide-react';
+import { RefreshCw, ShieldAlert, Sparkles, Play, Plus, Layers, Bot, Check } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [agents, setAgents] = useState<AgentModel[]>([]);
@@ -42,7 +43,9 @@ export const App: React.FC = () => {
 
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | null>(null);
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
+  const [isCreateAgentOpen, setIsCreateAgentOpen] = useState(false);
   const [isCreateVersionOpen, setIsCreateVersionOpen] = useState(false);
+  const [evalConfirmTargetVersion, setEvalConfirmTargetVersion] = useState<AgentVersionModel | null>(null);
   const [compareVersionAId, setCompareVersionAId] = useState<string | undefined>(undefined);
   const [compareVersionBId, setCompareVersionBId] = useState<string | undefined>(undefined);
 
@@ -133,22 +136,25 @@ export const App: React.FC = () => {
     }
   };
 
-  // Run Evaluation with Live Polling
-  const handleRunEvaluation = async (targetVersionId?: string) => {
-    const vId = targetVersionId || selectedVersion?.id;
-    if (!vId) return;
-
+  // Trigger evaluation execution with polling and unmount protection
+  const executeEvaluation = async (vId: string) => {
     setIsEvaluating(true);
     setError(null);
 
     try {
       const run = await createEvaluation(vId);
-      
-      // Poll evaluation run until completed or failed
+      let attempts = 0;
+      const maxAttempts = 60; // 60 seconds max
+
       const pollInterval = setInterval(async () => {
+        attempts += 1;
         try {
           const statusRun = await getEvaluation(run.id);
-          if (statusRun.status.toLowerCase() === 'completed' || statusRun.status.toLowerCase() === 'failed') {
+          if (
+            statusRun.status.toLowerCase() === 'completed' ||
+            statusRun.status.toLowerCase() === 'failed' ||
+            attempts >= maxAttempts
+          ) {
             clearInterval(pollInterval);
             setIsEvaluating(false);
             await fetchAgents();
@@ -165,6 +171,16 @@ export const App: React.FC = () => {
       setIsEvaluating(false);
       setError(err.message || 'Failed to trigger evaluation run');
     }
+  };
+
+  // Prompt confirmation dialog before running evaluation
+  const handlePromptRunEvaluation = (targetVersionId?: string) => {
+    const v = targetVersionId
+      ? selectedAgent?.versions?.find((item) => item.id === targetVersionId) || selectedVersion
+      : selectedVersion;
+
+    if (!v) return;
+    setEvalConfirmTargetVersion(v);
   };
 
   // Full refresh handler
@@ -194,8 +210,9 @@ export const App: React.FC = () => {
         selectedVersion={selectedVersion}
         onSelectAgent={handleSelectAgent}
         onSelectVersion={handleSelectVersion}
-        onRunEvaluation={() => handleRunEvaluation()}
+        onRunEvaluation={() => handlePromptRunEvaluation()}
         onOpenGenerateModal={() => setIsGenerateModalOpen(true)}
+        onOpenCreateAgentModal={() => setIsCreateAgentOpen(true)}
         isEvaluating={isEvaluating}
         refreshing={refreshing}
         onRefresh={handleFullRefresh}
@@ -301,7 +318,7 @@ export const App: React.FC = () => {
             agent={selectedAgent}
             selectedVersion={selectedVersion}
             onSelectVersion={handleSelectVersion}
-            onRunEvaluation={(vId) => handleRunEvaluation(vId)}
+            onRunEvaluation={(vId) => handlePromptRunEvaluation(vId)}
             onOpenCompare={(vA, vB) => {
               setCompareVersionAId(vA);
               setCompareVersionBId(vB);
@@ -492,6 +509,116 @@ export const App: React.FC = () => {
             setActiveTab('versions');
           }}
         />
+      )}
+
+      {/* Create Agent Modal */}
+      <CreateAgentModal
+        isOpen={isCreateAgentOpen}
+        onClose={() => setIsCreateAgentOpen(false)}
+        onAgentCreated={async (newAgent) => {
+          await fetchAgents();
+          setSelectedAgent(newAgent);
+          if (newAgent.versions && newAgent.versions.length > 0) {
+            setSelectedVersion(newAgent.versions[0]);
+          }
+          setActiveTab('dashboard');
+        }}
+      />
+
+      {/* Evaluation Confirmation Modal */}
+      {evalConfirmTargetVersion && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0, 0, 0, 0.75)',
+          backdropFilter: 'blur(6px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 1000,
+          padding: 16,
+        }}>
+          <div style={{
+            background: 'var(--bg-secondary)',
+            border: '1px solid var(--border-subtle)',
+            borderRadius: 16,
+            maxWidth: 520,
+            width: '100%',
+            padding: 24,
+            boxShadow: '0 20px 40px rgba(0, 0, 0, 0.6)',
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+              <div style={{
+                background: 'rgba(0, 242, 254, 0.1)',
+                border: '1px solid rgba(0, 242, 254, 0.3)',
+                borderRadius: 10,
+                padding: 10,
+              }}>
+                <Play size={22} color="#00f2fe" fill="#00f2fe" />
+              </div>
+              <div>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: '#fff', margin: 0 }}>
+                  Confirm Evaluation Run
+                </h3>
+                <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
+                  Execute sandbox test suite and precision safety evaluator.
+                </p>
+              </div>
+            </div>
+
+            <div style={{
+              background: 'var(--bg-primary)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 10,
+              padding: 14,
+              marginBottom: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              fontSize: '0.85rem',
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Target Agent:</span>
+                <span style={{ fontWeight: 700, color: '#fff' }}>{selectedAgent?.name}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Agent Version:</span>
+                <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>
+                  Version {evalConfirmTargetVersion.version_number}
+                </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-muted)' }}>Scenarios to Evaluate:</span>
+                <span style={{ fontWeight: 700, color: '#00f2fe' }}>
+                  {scenarios.length} test scenarios
+                </span>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 12 }}>
+              <button
+                className="btn btn-outline"
+                onClick={() => setEvalConfirmTargetVersion(null)}
+                disabled={isEvaluating}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  const vId = evalConfirmTargetVersion.id;
+                  setEvalConfirmTargetVersion(null);
+                  executeEvaluation(vId);
+                }}
+                disabled={isEvaluating}
+                style={{ gap: 6 }}
+              >
+                <Play size={15} fill="currentColor" />
+                <span>Start Evaluation Run</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

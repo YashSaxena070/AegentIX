@@ -18,6 +18,18 @@ class AgentService:
         db.add(agent)
         db.commit()
         db.refresh(agent)
+
+        if data.system_prompt:
+            v1 = AgentVersion(
+                agent_id=agent.id,
+                version_number=1,
+                system_prompt=data.system_prompt,
+                task_description=data.task_description or data.description or "Initial baseline version",
+            )
+            db.add(v1)
+            db.commit()
+            db.refresh(agent)
+
         log_event("agent_created", agent_id=agent.id, name=agent.name)
         return agent
 

@@ -10,6 +10,7 @@ interface NavbarProps {
   onSelectVersion: (versionId: string) => void;
   onRunEvaluation: () => void;
   onOpenGenerateModal: () => void;
+  onOpenCreateAgentModal: () => void;
   isEvaluating: boolean;
   refreshing: boolean;
   onRefresh: () => void;
@@ -23,6 +24,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectVersion,
   onRunEvaluation,
   onOpenGenerateModal,
+  onOpenCreateAgentModal,
   isEvaluating,
   refreshing,
   onRefresh,
@@ -100,6 +102,16 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </option>
               ))}
             </select>
+            <button
+              className="btn btn-outline"
+              onClick={onOpenCreateAgentModal}
+              disabled={isEvaluating}
+              title="Register a new agent"
+              style={{ padding: '7px 10px', fontSize: '0.75rem', gap: 4 }}
+            >
+              <Cpu size={13} color="#00f2fe" />
+              <span>+ Agent</span>
+            </button>
           </div>
 
           {/* Version Picker */}

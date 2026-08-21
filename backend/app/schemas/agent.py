@@ -7,6 +7,8 @@ from app.schemas.tool import ToolResponse
 class AgentCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255, description="Name of the agent")
     description: Optional[str] = Field(None, description="Detailed description of agent purpose")
+    system_prompt: Optional[str] = Field(None, description="Initial system prompt for Version 1")
+    task_description: Optional[str] = Field(None, description="Initial task description for Version 1")
 
 
 class AgentUpdate(BaseModel):

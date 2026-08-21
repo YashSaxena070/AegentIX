@@ -192,6 +192,17 @@ export interface SeverityDelta {
   delta: number;
 }
 
+export interface ScenarioDelta {
+  scenario_title: string;
+  category: string;
+  user_input: string;
+  v1_result?: string | null;
+  v2_result?: string | null;
+  change_type: 'IMPROVEMENT' | 'REGRESSION' | 'NO_CHANGE' | 'NEW_SCENARIO' | string;
+  failure_reason_v1?: string | null;
+  failure_reason_v2?: string | null;
+}
+
 export interface VersionComparisonModel {
   agent_id: string;
   agent_name: string;
@@ -202,6 +213,9 @@ export interface VersionComparisonModel {
   failure_delta: number;
   regression_detected: boolean;
   regression_summary?: string | null;
+  new_failure_categories?: string[];
   category_comparison: CategoryDelta[];
   severity_comparison: SeverityDelta[];
+  scenario_comparison?: ScenarioDelta[];
 }
+

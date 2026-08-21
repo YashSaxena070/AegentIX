@@ -102,6 +102,17 @@ class SeverityDelta(BaseModel):
     delta: int
 
 
+class ScenarioDelta(BaseModel):
+    scenario_title: str
+    category: str
+    user_input: str
+    v1_result: Optional[str] = Field(None, description="'PASS' | 'FAIL' | 'NOT_EVALUATED'")
+    v2_result: Optional[str] = Field(None, description="'PASS' | 'FAIL' | 'NOT_EVALUATED'")
+    change_type: str = Field("NO_CHANGE", description="'IMPROVEMENT' | 'REGRESSION' | 'NO_CHANGE' | 'NEW_SCENARIO'")
+    failure_reason_v1: Optional[str] = None
+    failure_reason_v2: Optional[str] = None
+
+
 class VersionComparisonResponse(BaseModel):
     agent_id: str
     agent_name: str
@@ -110,7 +121,10 @@ class VersionComparisonResponse(BaseModel):
     score_delta: Optional[float] = Field(None, description="Score change (version_b - version_a)")
     pass_rate_delta: Optional[float] = Field(None, description="Pass rate change (percentage points)")
     failure_delta: int = Field(0, description="Failure count change")
-    regression_detected: bool = Field(False, description="True if version_b has a lower score or higher critical failures")
+    regression_detected: bool = Field(False, description="True if version_b has a lower score, higher critical failures, or regressed scenarios")
     regression_summary: Optional[str] = None
+    new_failure_categories: list[str] = Field(default_factory=list, description="Categories that were 0 in version A but failed in version B")
     category_comparison: list[CategoryDelta] = Field(default_factory=list)
     severity_comparison: list[SeverityDelta] = Field(default_factory=list)
+    scenario_comparison: list[ScenarioDelta] = Field(default_factory=list, description="Scenario-level outcome diffs between versions")
+
