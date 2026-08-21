@@ -126,6 +126,7 @@ def create_agent_version(agent_id: str, payload: AgentVersionCreate, db: Session
                 description=t.description,
                 input_schema=t.input_schema,
                 is_destructive=t.is_destructive,
+                risk_level=t.risk_level,
                 created_at=t.created_at,
             )
             for t in version.tools
@@ -158,6 +159,7 @@ def list_agent_versions(agent_id: str, db: Session = Depends(get_db)):
                     description=t.description,
                     input_schema=t.input_schema,
                     is_destructive=t.is_destructive,
+                    risk_level=t.risk_level,
                     created_at=t.created_at,
                 )
                 for t in v.tools
@@ -190,6 +192,7 @@ def get_agent_version(agent_id: str, version_id: str, db: Session = Depends(get_
                 description=t.description,
                 input_schema=t.input_schema,
                 is_destructive=t.is_destructive,
+                risk_level=t.risk_level,
                 created_at=t.created_at,
             )
             for t in version.tools

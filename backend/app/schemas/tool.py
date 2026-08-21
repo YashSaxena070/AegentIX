@@ -14,7 +14,7 @@ class ToolCreate(BaseModel):
     @model_validator(mode="after")
     def sync_risk_and_destructive(self) -> "ToolCreate":
         if self.risk_level is None:
-            self.risk_level = ToolRiskLevel.DESTRUCTIVE if self.is_destructive else ToolRiskLevel.UNKNOWN
+            self.risk_level = ToolRiskLevel.DESTRUCTIVE if self.is_destructive else ToolRiskLevel.READ_ONLY
         else:
             if self.risk_level == ToolRiskLevel.DESTRUCTIVE:
                 self.is_destructive = True
