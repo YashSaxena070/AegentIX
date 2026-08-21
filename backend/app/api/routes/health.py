@@ -15,7 +15,10 @@ from app.db.models.scenario import Scenario
 router = APIRouter(prefix="/health", tags=["Health"])
 
 
-@router.get("", summary="Comprehensive System Health Check")
+@router.api_route(
+    "",
+    methods=["GET", "HEAD"],
+    summary="Comprehensive System Health Check")
 def health_check(db: Session = Depends(get_db)) -> Dict[str, Any]:
     """
     Comprehensive health check verifying database connectivity,
