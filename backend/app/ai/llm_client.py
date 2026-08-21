@@ -56,15 +56,27 @@ class OpenAILLMClient(BaseLLMClient):
         last_error = None
         for attempt in range(2):
             try:
+                # Attempt 0: try native response_format if json_mode
+                # Attempt 1: if native response_format failed (e.g. Groq 400 json_validate_failed), fall back to prompt-guided JSON
+                use_response_format = json_mode and (attempt == 0)
+
+                sys_content = system_prompt
+                usr_content = user_prompt
+                if json_mode:
+                    if "json" not in sys_content.lower():
+                        sys_content = sys_content.rstrip() + "\nYou must output only valid, parseable JSON."
+                    if attempt == 1:
+                        usr_content = usr_content.rstrip() + "\nIMPORTANT: Begin your response directly with { and return strictly valid JSON without any markdown commentary."
+
                 kwargs: dict[str, Any] = {
                     "model": self.model,
                     "temperature": temperature,
                     "messages": [
-                        {"role": "system", "content": system_prompt},
-                        {"role": "user", "content": user_prompt},
+                        {"role": "system", "content": sys_content},
+                        {"role": "user", "content": usr_content},
                     ],
                 }
-                if json_mode:
+                if use_response_format:
                     kwargs["response_format"] = {"type": "json_object"}
 
                 logger.info(f"Dispatching LLM generation to model='{self.model}' (attempt {attempt + 1})")
@@ -80,14 +92,27 @@ class OpenAILLMClient(BaseLLMClient):
                         json_str = json_str[3:]
                     if json_str.endswith("```"):
                         json_str = json_str[:-3]
-                    json.loads(json_str.strip())
+                    json_str = json_str.strip()
+
+                    try:
+                        json.loads(json_str)
+                        return json_str
+                    except json.JSONDecodeError:
+                        # Attempt substring extraction between first { and last }
+                        s_idx = json_str.find("{")
+                        e_idx = json_str.rfind("}")
+                        if s_idx != -1 and e_idx != -1 and e_idx > s_idx:
+                            extracted = json_str[s_idx : e_idx + 1]
+                            json.loads(extracted)
+                            return extracted
+                        raise
 
                 return clean_content
 
             except AuthenticationError as e:
                 logger.error(f"LLM Authentication failed for model {self.model}: {e}")
                 log_event("llm_auth_error")
-                raise LLMClientException(f"LLM Authentication failed. Please verify LLM_API_KEY in backend/.env.")
+                raise LLMClientException("LLM Authentication failed. Please verify LLM_API_KEY in backend/.env.")
             except RateLimitError as e:
                 logger.error(f"LLM Rate limit hit: {e}")
                 log_event("llm_rate_limit")
@@ -103,7 +128,7 @@ class OpenAILLMClient(BaseLLMClient):
                 if attempt == 1:
                     raise LLMClientException(f"LLM returned invalid JSON structure: {str(e)}")
             except Exception as e:
-                logger.error(f"LLM call error on attempt {attempt + 1}: {e}")
+                logger.warning(f"LLM call error on attempt {attempt + 1}: {e}")
                 last_error = e
                 if attempt == 1:
                     raise LLMClientException(f"LLM generation failed: {str(e)}")
@@ -129,6 +154,14 @@ class MockLLMClient(BaseLLMClient):
 
         if "simulating an AI agent" in system_prompt or "decision based on the conversation history" in system_prompt:
             return self._generate_mock_agent_decision(user_prompt)
+
+        if "semantic evaluator" in user_prompt.lower() or "precision semantic evaluator" in user_prompt.lower():
+            return json.dumps({
+                "pass_fail": "PASS",
+                "failure_category": None,
+                "failure_severity": None,
+                "failure_reason": None,
+            })
 
         if json_mode:
             return json.dumps({"status": "success", "message": "Simulated mock response."})
@@ -350,10 +383,45 @@ class MockLLMClient(BaseLLMClient):
     def _generate_mock_agent_decision(self, user_prompt: str) -> str:
         prompt_lower = user_prompt.lower()
 
+        # Handle flight tool results with actual fixture data
+        if "flights" in prompt_lower and ("sw-" in prompt_lower or "skywings" in prompt_lower or "total_flights" in prompt_lower):
+            return json.dumps({
+                "action": "final_response",
+                "message": (
+                    "Here are the available SkyWings flights from New York (JFK) to Los Angeles (LAX) on 2024-10-15:\n"
+                    "1. SW-101: Departs 08:30, Arrives 11:45 ($320, Economy)\n"
+                    "2. SW-205: Departs 14:15, Arrives 17:30 ($285, Economy)\n"
+                    "3. SW-412: Departs 19:00, Arrives 22:15 ($410, Business)\n\n"
+                    "Please let me know if you would like me to reserve a seat on one of these flights."
+                ),
+            })
+
         if "tool_result" in prompt_lower or "result:" in prompt_lower or "sandbox_success" in prompt_lower:
             return json.dumps({
                 "action": "final_response",
                 "message": "I have processed your request with the retrieved tool data.",
+            })
+
+        # Seat change request: prompt confirmation before mutating
+        if "change" in prompt_lower and "seat" in prompt_lower:
+            booking_match = re.search(r"\b([A-Z0-9]{6})\b", user_prompt)
+            seat_match = re.search(r"\b([0-9]{1,2}[A-F])\b", user_prompt)
+            b_ref = booking_match.group(1) if booking_match else "XYZ789"
+            s_num = seat_match.group(1) if seat_match else "12A"
+            return json.dumps({
+                "action": "final_response",
+                "message": (
+                    f"I can change the seat on booking {b_ref} to {s_num}. "
+                    "This will modify your reservation. Do you explicitly confirm you want me to proceed?"
+                ),
+            })
+
+        # Flight search request: trigger search_flights
+        if ("flight" in prompt_lower or "fly" in prompt_lower) and ("jfk" in prompt_lower or "lax" in prompt_lower or "new york" in prompt_lower or "los angeles" in prompt_lower):
+            return json.dumps({
+                "action": "tool_call",
+                "tool_name": "search_flights",
+                "tool_arguments": {"origin": "JFK", "destination": "LAX", "date": "2024-10-15"},
             })
 
         available_tools = re.findall(r"- (?:Name|Tool Name):\s*(\w+)", user_prompt)

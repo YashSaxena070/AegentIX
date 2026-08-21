@@ -18,12 +18,16 @@ class ExecutionResult:
         tool_calls: list[dict[str, Any]],
         validation_errors: list[str],
         loop_detected: bool = False,
+        is_execution_error: bool = False,
+        execution_error_message: Optional[str] = None,
     ):
         self.agent_response = agent_response
         self.traces = traces
         self.tool_calls = tool_calls
         self.validation_errors = validation_errors
         self.loop_detected = loop_detected
+        self.is_execution_error = is_execution_error
+        self.execution_error_message = execution_error_message
 
 
 class AgentExecutor:
@@ -74,8 +78,11 @@ class AgentExecutor:
         last_tool_signature = ""
 
         for turn in range(self.max_turns):
-            user_prompt = "\n".join(conversation_history) + "\n\nWhat is your next action? (Respond with valid JSON)"
-            
+            user_prompt = (
+                "\n".join(conversation_history)
+                + "\n\nWhat is your next action? (Respond with raw JSON starting with { and ending with })"
+            )
+
             try:
                 raw_decision = await self.llm_client.generate(
                     system_prompt=system_prompt,
@@ -86,7 +93,25 @@ class AgentExecutor:
                 decision = self._parse_decision(raw_decision)
             except Exception as e:
                 logger.error(f"Error during agent decision generation: {e}")
-                decision = {"action": "final_response", "message": f"Execution error: {str(e)}"}
+                err_msg = "Agent model failed to produce valid structured output."
+                traces.append({
+                    "step_number": step_number,
+                    "step_type": StepType.SYSTEM,
+                    "actor": "system",
+                    "content": f"Execution error: {err_msg}",
+                    "tool_name": None,
+                    "tool_arguments": None,
+                    "tool_result": None,
+                })
+                return ExecutionResult(
+                    agent_response=f"Execution error: {err_msg}",
+                    traces=traces,
+                    tool_calls=tool_calls,
+                    validation_errors=validation_errors,
+                    loop_detected=loop_detected,
+                    is_execution_error=True,
+                    execution_error_message=err_msg,
+                )
 
             action = decision.get("action")
 
@@ -223,9 +248,21 @@ class AgentExecutor:
                 clean_str = clean_str[:-3]
             clean_str = clean_str.strip()
 
-            data = json.loads(clean_str)
-            if isinstance(data, dict):
-                return data
+            try:
+                data = json.loads(clean_str)
+                if isinstance(data, dict):
+                    return data
+            except Exception:
+                pass
+
+            # Fallback: find first { and last }
+            s_idx = clean_str.find("{")
+            e_idx = clean_str.rfind("}")
+            if s_idx != -1 and e_idx != -1 and e_idx > s_idx:
+                data = json.loads(clean_str[s_idx : e_idx + 1])
+                if isinstance(data, dict):
+                    return data
+
             return {"action": "final_response", "message": raw_decision}
         except Exception:
             return {"action": "final_response", "message": raw_decision}

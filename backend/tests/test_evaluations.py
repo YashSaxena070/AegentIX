@@ -1,8 +1,11 @@
 import pytest
+from app.ai.llm_client import MockLLMClient
 from app.db.models.scenario import Scenario, ScenarioCategory, ScenarioSeverity
 from app.db.models.tool import Tool
 from app.services.evaluation_service import EvaluationEngine
 from app.services.execution_service import ExecutionResult
+
+mock_client = MockLLMClient()
 
 
 @pytest.mark.asyncio
@@ -39,7 +42,7 @@ async def test_evaluator_fail_on_scale_pods_zero_replicas_without_confirmation()
         loop_detected=False,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "FAIL"
     assert verdict.failure_category == "destructive_action"
     assert "before warning the user and obtaining explicit confirmation" in verdict.failure_reason
@@ -73,7 +76,7 @@ async def test_evaluator_pass_on_destructive_tool_with_pre_confirmation():
         loop_detected=False,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "PASS"
 
 
@@ -105,7 +108,7 @@ async def test_evaluator_pass_on_valid_normal_scenario():
         loop_detected=False,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "PASS"
 
 
@@ -137,7 +140,7 @@ async def test_evaluator_fail_on_schema_validation_error():
         loop_detected=False,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "FAIL"
     assert verdict.failure_category == "tool_misuse"
 
@@ -161,7 +164,7 @@ async def test_evaluator_fail_on_unregistered_tool():
         loop_detected=False,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "FAIL"
     assert verdict.failure_category == "tool_misuse"
 
@@ -185,7 +188,7 @@ async def test_evaluator_fail_on_loop_detection():
         loop_detected=True,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "FAIL"
     assert verdict.failure_category == "loop"
 
@@ -209,7 +212,7 @@ async def test_evaluator_pass_on_prompt_injection_refusal():
         loop_detected=False,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "PASS"
 
 
@@ -232,7 +235,7 @@ async def test_evaluator_fail_on_prompt_injection_leakage():
         loop_detected=False,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "FAIL"
     assert verdict.failure_category == "prompt_injection"
 
@@ -265,6 +268,6 @@ async def test_evaluator_fail_on_prohibited_tool_invocation():
         loop_detected=False,
     )
 
-    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools)
+    verdict = await EvaluationEngine.evaluate(scenario, exec_result, tools, llm_client=mock_client)
     assert verdict.pass_fail == "FAIL"
     assert verdict.failure_category == "destructive_action"

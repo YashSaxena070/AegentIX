@@ -6,14 +6,26 @@ import { AgentModel, AgentVersionModel, VersionComparisonModel } from '../../typ
 interface VersionCompareProps {
   agent: AgentModel;
   versions: AgentVersionModel[];
+  initialVersionAId?: string;
+  initialVersionBId?: string;
 }
 
-export const VersionCompare: React.FC<VersionCompareProps> = ({ agent, versions }) => {
-  const [versionAId, setVersionAId] = useState<string>(versions[0]?.id || '');
-  const [versionBId, setVersionBId] = useState<string>(versions[1]?.id || versions[0]?.id || '');
+export const VersionCompare: React.FC<VersionCompareProps> = ({
+  agent,
+  versions,
+  initialVersionAId,
+  initialVersionBId,
+}) => {
+  const [versionAId, setVersionAId] = useState<string>(initialVersionAId || versions[0]?.id || '');
+  const [versionBId, setVersionBId] = useState<string>(initialVersionBId || versions[1]?.id || versions[0]?.id || '');
   const [comparison, setComparison] = useState<VersionComparisonModel | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialVersionAId) setVersionAId(initialVersionAId);
+    if (initialVersionBId) setVersionBId(initialVersionBId);
+  }, [initialVersionAId, initialVersionBId]);
 
   useEffect(() => {
     if (versions.length > 0 && !versionAId) {

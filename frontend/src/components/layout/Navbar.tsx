@@ -110,13 +110,17 @@ export const Navbar: React.FC<NavbarProps> = ({
               value={selectedVersion?.id || ''}
               onChange={(e) => onSelectVersion(e.target.value)}
               disabled={isEvaluating || !selectedAgent?.versions?.length}
-              style={{ minWidth: 110, fontWeight: 600 }}
+              style={{ minWidth: 120, fontWeight: 600 }}
             >
-              {selectedAgent?.versions?.map((v) => (
-                <option key={v.id} value={v.id}>
-                  Version {v.version_number}
-                </option>
-              ))}
+              {selectedAgent?.versions && selectedAgent.versions.length > 0 ? (
+                selectedAgent.versions.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    Version {v.version_number}
+                  </option>
+                ))
+              ) : (
+                <option value="">No Versions</option>
+              )}
             </select>
           </div>
 

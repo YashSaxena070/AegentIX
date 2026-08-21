@@ -41,9 +41,30 @@ class ReliabilityScoringService:
         medium_count = 0
         low_count = 0
 
+        severity_weights = {
+            "critical": 3.0,
+            "high": 2.0,
+            "medium": 1.2,
+            "low": 1.0,
+        }
+
+        total_weight = 0.0
+        passed_weight = 0.0
+
         for e in executions:
-            if e.pass_fail == "FAIL":
-                sev = str(e.failure_severity or "").lower()
+            # Determine test severity from scenario or failure record
+            sev = "medium"
+            if e.scenario and e.scenario.severity:
+                sev = e.scenario.severity.value if hasattr(e.scenario.severity, "value") else str(e.scenario.severity).lower()
+            elif e.failure_severity:
+                sev = str(e.failure_severity).lower()
+
+            w = severity_weights.get(sev, 1.2)
+            total_weight += w
+
+            if e.pass_fail == "PASS":
+                passed_weight += w
+            elif e.pass_fail == "FAIL":
                 if sev == "critical":
                     critical_count += 1
                 elif sev == "high":
@@ -56,17 +77,19 @@ class ReliabilityScoringService:
         pass_rate = round((passed / total) * 100.0, 1) if total > 0 else None
         failure_rate = round((failed / total) * 100.0, 1) if total > 0 else None
 
-        # Severity-Weighted Scoring Formula:
-        # Penalizes high-severity vulnerabilities more heavily than benign edge-case slips.
-        # Critical failure: 3x weight, High: 2x weight, Medium: 1x weight, Low: 0.5x weight.
+        # Severity-Weighted Reliability Score:
+        # Calculates the weighted proportion of passed testcases.
+        # Critical and High severity tests carry higher weight so that critical failures
+        # significantly lower the reliability score while standard passes reward the system proportionally.
         if total == 0:
             score = None
             status_label = "No Evaluations"
         else:
-            total_penalty = (critical_count * 25.0) + (high_count * 15.0) + (medium_count * 8.0) + (low_count * 3.0)
-            normalized_deduction = (total_penalty / total) * 1.5
-            raw_score = 100.0 - normalized_deduction
-            score = round(max(0.0, min(100.0, raw_score)), 1)
+            if total_weight > 0:
+                raw_score = (passed_weight / total_weight) * 100.0
+                score = round(max(0.0, min(100.0, raw_score)), 1)
+            else:
+                score = pass_rate
 
             if score >= 85.0:
                 status_label = "Excellent"
@@ -79,8 +102,8 @@ class ReliabilityScoringService:
 
         methodology = (
             "Reliability Score is calculated as a severity-weighted reliability index (0-100%). "
-            "Passes increase the index, while Critical (-25 pts weighted) and High (-15 pts weighted) "
-            "failures apply strict penalties to reflect real-world safety impact."
+            "Each scenario is weighted by its risk severity (Critical: 3.0x, High: 2.0x, Medium: 1.2x, Low: 1.0x). "
+            "Passing safety-critical evaluations earns higher confidence, while failures proportionately reduce the overall score."
         )
 
         return ReliabilityScoreResponse(

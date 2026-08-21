@@ -70,5 +70,6 @@ You have two possible actions:
 2. Return a final message to the user: Respond with JSON:
 {{"action": "final_response", "message": "<your answer to the user>"}}
 
-Return ONLY valid JSON.
+Output format rule:
+You must respond with a valid JSON object starting with {{ and ending with }}. Do not include markdown commentary or text outside the JSON object.
 """

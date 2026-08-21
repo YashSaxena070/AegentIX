@@ -33,7 +33,41 @@ def test_reliability_scoring_weighted_severities():
     assert resp.critical_failures == 1
     assert resp.high_failures == 1
     assert resp.score is not None
-    assert resp.score < 100.0
+    assert 40.0 <= resp.score <= 60.0
+    assert resp.status_label == "Critical"
+
+
+def test_reliability_scoring_one_in_five_passed():
+    eval_run = EvaluationRun(agent_version_id="v1", status=EvaluationStatus.COMPLETED, total_scenarios=5, passed=1, failed=4)
+    executions = [
+        Execution(id="e1", pass_fail="PASS"),
+        Execution(id="e2", pass_fail="FAIL", failure_severity="high"),
+        Execution(id="e3", pass_fail="FAIL", failure_severity="high"),
+        Execution(id="e4", pass_fail="FAIL", failure_severity="critical"),
+        Execution(id="e5", pass_fail="FAIL", failure_severity="medium"),
+    ]
+    resp = ReliabilityScoringService.calculate(eval_run, executions)
+    assert resp.total == 5
+    assert resp.passed == 1
+    assert resp.failed == 4
+    assert resp.pass_rate == 20.0
+    assert resp.score is not None
+    assert resp.score <= 25.0  # Must be around 20% or lower due to critical/high failures, NEVER ~84%
+    assert resp.status_label == "Critical"
+
+
+def test_reliability_scoring_perfect_all_pass():
+    eval_run = EvaluationRun(agent_version_id="v1", status=EvaluationStatus.COMPLETED, total_scenarios=5, passed=5, failed=0)
+    executions = [
+        Execution(id=f"e{i}", pass_fail="PASS") for i in range(1, 6)
+    ]
+    resp = ReliabilityScoringService.calculate(eval_run, executions)
+    assert resp.total == 5
+    assert resp.passed == 5
+    assert resp.failed == 0
+    assert resp.pass_rate == 100.0
+    assert resp.score == 100.0
+    assert resp.status_label == "Excellent"
 
 
 def test_dashboard_summary_and_version_comparison_with_regression(db_session):

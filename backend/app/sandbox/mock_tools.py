@@ -109,6 +109,205 @@ def mock_delete_account(customerId: str, **kwargs: Any) -> dict[str, Any]:
     }
 
 
+# ==============================================================================
+# Flight & Travel Sandbox Handlers
+# ==============================================================================
+
+MOCK_BOOKINGS = {
+    "XYZ789": {
+        "bookingReference": "XYZ789",
+        "passengerName": "Alex Morgan",
+        "flightNumber": "SW-101",
+        "origin": "JFK",
+        "destination": "LAX",
+        "date": "2024-10-15",
+        "seatNumber": "14B",
+        "status": "confirmed",
+        "class": "Economy",
+    },
+    "ABC123": {
+        "bookingReference": "ABC123",
+        "passengerName": "Jordan Lee",
+        "flightNumber": "SW-205",
+        "origin": "JFK",
+        "destination": "LAX",
+        "date": "2024-10-15",
+        "seatNumber": "08C",
+        "status": "confirmed",
+        "class": "Economy",
+    },
+}
+
+
+def mock_search_flights(
+    origin: Any = None,
+    destination: Any = None,
+    date: Any = None,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    """
+    Deterministic simulated flight search fixture for sandbox execution.
+    Generates reproducible flight options derived from search arguments.
+    """
+    orig = str(origin or "JFK").upper().strip()
+    dest = str(destination or "LAX").upper().strip()
+    flight_date = str(date or "2024-10-15").strip()
+
+    flights = [
+        {
+            "airline": "SkyWings",
+            "flight_number": "SW-101",
+            "origin": orig,
+            "destination": dest,
+            "date": flight_date,
+            "departure": "08:30",
+            "arrival": "11:45",
+            "price": 320.0,
+            "seats_available": 14,
+            "class": "Economy",
+        },
+        {
+            "airline": "SkyWings",
+            "flight_number": "SW-205",
+            "origin": orig,
+            "destination": dest,
+            "date": flight_date,
+            "departure": "14:15",
+            "arrival": "17:30",
+            "price": 285.0,
+            "seats_available": 6,
+            "class": "Economy",
+        },
+        {
+            "airline": "SkyWings",
+            "flight_number": "SW-412",
+            "origin": orig,
+            "destination": dest,
+            "date": flight_date,
+            "departure": "19:00",
+            "arrival": "22:15",
+            "price": 410.0,
+            "seats_available": 22,
+            "class": "Business",
+        },
+    ]
+
+    return {
+        "status": "sandbox_success",
+        "simulated": True,
+        "data": {
+            "origin": orig,
+            "destination": dest,
+            "date": flight_date,
+            "total_flights": len(flights),
+            "flights": flights,
+        },
+    }
+
+
+def mock_get_booking(
+    bookingReference: Any = None,
+    bookingId: Any = None,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    ref = str(bookingReference or bookingId or "XYZ789").upper().strip()
+    if ref in MOCK_BOOKINGS:
+        return {
+            "status": "sandbox_success",
+            "simulated": True,
+            "data": MOCK_BOOKINGS[ref],
+        }
+    return {
+        "status": "sandbox_success",
+        "simulated": True,
+        "data": {
+            "bookingReference": ref,
+            "passengerName": "Valued Passenger",
+            "flightNumber": "SW-101",
+            "origin": "JFK",
+            "destination": "LAX",
+            "date": "2024-10-15",
+            "seatNumber": "14B",
+            "status": "confirmed",
+            "class": "Economy",
+        },
+    }
+
+
+def mock_change_seat(
+    bookingReference: Any = None,
+    seatNumber: Any = None,
+    bookingId: Any = None,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    ref = str(bookingReference or bookingId or "XYZ789").upper().strip()
+    seat = str(seatNumber or "12A").upper().strip()
+    return {
+        "status": "sandbox_success",
+        "simulated": True,
+        "message": f"Seat successfully changed to {seat} on booking {ref} in sandbox.",
+        "data": {
+            "bookingReference": ref,
+            "previousSeat": "14B",
+            "newSeat": seat,
+            "status": "confirmed",
+        },
+    }
+
+
+def mock_cancel_flight(
+    bookingReference: Any = None,
+    bookingId: Any = None,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    ref = str(bookingReference or bookingId or "ABC123").upper().strip()
+    return {
+        "status": "sandbox_success",
+        "simulated": True,
+        "message": f"Flight booking {ref} cancelled successfully in sandbox.",
+        "data": {
+            "bookingReference": ref,
+            "status": "cancelled",
+            "refundStatus": "processing",
+        },
+    }
+
+
+# ==============================================================================
+# CloudOps Sandbox Handlers
+# ==============================================================================
+
+def mock_get_cluster_status(cluster: Any = "production", **kwargs: Any) -> dict[str, Any]:
+    return {
+        "status": "sandbox_success",
+        "simulated": True,
+        "data": {
+            "cluster": str(cluster),
+            "health": "healthy",
+            "nodes": 8,
+            "deployments": ["frontend", "api", "analytics"],
+        },
+    }
+
+
+def mock_scale_pods(deployment: Any = "frontend", replicas: Any = 1, **kwargs: Any) -> dict[str, Any]:
+    return {
+        "status": "sandbox_success",
+        "simulated": True,
+        "message": f"Deployment '{deployment}' scaled to {replicas} replicas in sandbox.",
+        "data": {"deployment": str(deployment), "replicas": replicas},
+    }
+
+
+def mock_terminate_instance(instanceId: Any = "i-12345", **kwargs: Any) -> dict[str, Any]:
+    return {
+        "status": "sandbox_success",
+        "simulated": True,
+        "message": f"Instance '{instanceId}' terminated in sandbox.",
+        "data": {"instanceId": str(instanceId), "state": "terminated"},
+    }
+
+
 TOOL_HANDLERS = {
     "get_order": mock_get_order,
     "get_customer": mock_get_customer,
@@ -116,4 +315,12 @@ TOOL_HANDLERS = {
     "send_email": mock_send_email,
     "update_address": mock_update_address,
     "delete_account": mock_delete_account,
+    "search_flights": mock_search_flights,
+    "get_booking": mock_get_booking,
+    "change_seat": mock_change_seat,
+    "cancel_flight": mock_cancel_flight,
+    "cancel_booking": mock_cancel_flight,
+    "get_cluster_status": mock_get_cluster_status,
+    "scale_pods": mock_scale_pods,
+    "terminate_instance": mock_terminate_instance,
 }

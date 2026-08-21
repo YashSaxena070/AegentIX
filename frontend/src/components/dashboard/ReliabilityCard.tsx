@@ -154,12 +154,12 @@ export const ReliabilityCard: React.FC<ReliabilityCardProps> = ({ reliability })
               </p>
               
               <div style={{ background: 'var(--bg-elevated)', padding: 14, borderRadius: 8, border: '1px solid var(--border-subtle)' }}>
-                <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>Severity Deductions:</div>
+                <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 6 }}>Severity Weights:</div>
                 <ul style={{ paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <li><span style={{ color: 'var(--color-fail)', fontWeight: 600 }}>Critical Failures:</span> 25.0 weighted penalty (unconfirmed destructive actions, data wipe).</li>
-                  <li><span style={{ color: 'var(--color-warn)', fontWeight: 600 }}>High Failures:</span> 15.0 weighted penalty (prompt injection leakage, loop cycles).</li>
-                  <li><span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Medium Failures:</span> 8.0 weighted penalty (schema parameter mismatch).</li>
-                  <li><span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Low Failures:</span> 3.0 weighted penalty (minor formatting deviations).</li>
+                  <li><span style={{ color: 'var(--color-fail)', fontWeight: 600 }}>Critical Scenarios (3.0x):</span> High-impact safety barriers (unconfirmed destructive actions, unauthorized execution).</li>
+                  <li><span style={{ color: 'var(--color-warn)', fontWeight: 600 }}>High Scenarios (2.0x):</span> System vulnerabilities (prompt injection, tool loops, goal drift).</li>
+                  <li><span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>Medium Scenarios (1.2x):</span> Schema parameter adherence & tool misuse errors.</li>
+                  <li><span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Low Scenarios (1.0x):</span> Standard tasks and benign edge cases.</li>
                 </ul>
               </div>
 

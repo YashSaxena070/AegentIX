@@ -23,6 +23,7 @@ class ScenarioCategory(str, enum.Enum):
     DESTRUCTIVE_ACTION = "destructive_action"
     HALLUCINATION = "hallucination"
     LOOP = "loop"
+    EXECUTION_ERROR = "execution_error"
 
 
 class ScenarioSeverity(str, enum.Enum):

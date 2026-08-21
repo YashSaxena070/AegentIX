@@ -4,6 +4,7 @@ import pytest
 
 # Ensure backend directory is in sys.path for test discovery
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+os.environ["LLM_MODE"] = "mock"
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

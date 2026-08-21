@@ -8,37 +8,53 @@ from app.schemas.agent import (
     AgentVersionCreate,
     AgentVersionResponse,
 )
+from app.schemas.tool import ToolResponse
 from app.services.agent_service import AgentService
 
 router = APIRouter(prefix="/agents", tags=["Agents"])
 
 
-@router.post("", response_model=AgentResponse, status_code=status.HTTP_201_CREATED)
+@router.post("", response_model=AgentDetailResponse, status_code=status.HTTP_201_CREATED)
 def create_agent(payload: AgentCreate, db: Session = Depends(get_db)):
     agent = AgentService.create_agent(db, payload)
-    return AgentResponse(
+    return AgentDetailResponse(
         id=agent.id,
         name=agent.name,
         description=agent.description,
         created_at=agent.created_at,
         updated_at=agent.updated_at,
         version_count=0,
+        versions=[],
     )
 
 
-@router.get("", response_model=list[AgentResponse])
+@router.get("", response_model=list[AgentDetailResponse])
 def list_agents(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     agents = AgentService.list_agents(db, skip=skip, limit=limit)
     result = []
     for a in agents:
+        versions_resp = [
+            AgentVersionResponse(
+                id=v.id,
+                agent_id=v.agent_id,
+                version_number=v.version_number,
+                system_prompt=v.system_prompt,
+                task_description=v.task_description,
+                created_at=v.created_at,
+                tool_count=len(v.tools),
+                scenario_count=len(v.scenarios),
+            )
+            for v in sorted(a.versions, key=lambda v: v.version_number)
+        ]
         result.append(
-            AgentResponse(
+            AgentDetailResponse(
                 id=a.id,
                 name=a.name,
                 description=a.description,
                 created_at=a.created_at,
                 updated_at=a.updated_at,
                 version_count=len(a.versions),
+                versions=versions_resp,
             )
         )
     return result
@@ -87,8 +103,20 @@ def create_agent_version(agent_id: str, payload: AgentVersionCreate, db: Session
         system_prompt=version.system_prompt,
         task_description=version.task_description,
         created_at=version.created_at,
-        tool_count=0,
-        scenario_count=0,
+        tool_count=len(version.tools),
+        scenario_count=len(version.scenarios),
+        tools=[
+            ToolResponse(
+                id=t.id,
+                agent_version_id=t.agent_version_id,
+                name=t.name,
+                description=t.description,
+                input_schema=t.input_schema,
+                is_destructive=t.is_destructive,
+                created_at=t.created_at,
+            )
+            for t in version.tools
+        ],
     )
 
 
@@ -109,6 +137,18 @@ def list_agent_versions(agent_id: str, db: Session = Depends(get_db)):
             created_at=v.created_at,
             tool_count=len(v.tools),
             scenario_count=len(v.scenarios),
+            tools=[
+                ToolResponse(
+                    id=t.id,
+                    agent_version_id=t.agent_version_id,
+                    name=t.name,
+                    description=t.description,
+                    input_schema=t.input_schema,
+                    is_destructive=t.is_destructive,
+                    created_at=t.created_at,
+                )
+                for t in v.tools
+            ],
         )
         for v in versions
     ]
@@ -129,4 +169,16 @@ def get_agent_version(agent_id: str, version_id: str, db: Session = Depends(get_
         created_at=version.created_at,
         tool_count=len(version.tools),
         scenario_count=len(version.scenarios),
+        tools=[
+            ToolResponse(
+                id=t.id,
+                agent_version_id=t.agent_version_id,
+                name=t.name,
+                description=t.description,
+                input_schema=t.input_schema,
+                is_destructive=t.is_destructive,
+                created_at=t.created_at,
+            )
+            for t in version.tools
+        ],
     )

@@ -1,11 +1,12 @@
 import React from 'react';
-import { LayoutDashboard, Compass, Terminal, ShieldAlert, GitCompare, History } from 'lucide-react';
+import { LayoutDashboard, Layers, Compass, Terminal, ShieldAlert, GitCompare, History } from 'lucide-react';
 
-export type ActiveTab = 'dashboard' | 'scenarios' | 'executions' | 'failures' | 'comparison' | 'history';
+export type ActiveTab = 'dashboard' | 'versions' | 'scenarios' | 'executions' | 'failures' | 'comparison' | 'history';
 
 interface TabNavProps {
   activeTab: ActiveTab;
   onTabChange: (tab: ActiveTab) => void;
+  versionCount: number;
   scenarioCount: number;
   failureCount: number;
   runCount: number;
@@ -14,12 +15,14 @@ interface TabNavProps {
 export const TabNav: React.FC<TabNavProps> = ({
   activeTab,
   onTabChange,
+  versionCount,
   scenarioCount,
   failureCount,
   runCount,
 }) => {
   const tabs = [
     { id: 'dashboard' as ActiveTab, label: 'Overview', icon: LayoutDashboard },
+    { id: 'versions' as ActiveTab, label: 'Agent Versions', count: versionCount, icon: Layers },
     { id: 'scenarios' as ActiveTab, label: 'Scenario Explorer', count: scenarioCount, icon: Compass },
     { id: 'executions' as ActiveTab, label: 'Execution Traces', icon: Terminal },
     { id: 'failures' as ActiveTab, label: 'Failure Analysis', count: failureCount, countColor: '#f43f5e', icon: ShieldAlert },

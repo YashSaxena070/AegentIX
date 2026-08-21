@@ -3,6 +3,8 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 from app.core.logging import log_event
 from app.db.models.agent import Agent, AgentVersion
+from app.db.models.tool import Tool
+from app.db.models.scenario import Scenario
 from app.schemas.agent import AgentCreate, AgentUpdate, AgentVersionCreate
 
 
@@ -72,6 +74,63 @@ class AgentService:
         db.add(version)
         db.commit()
         db.refresh(version)
+
+        # Identify base version to clone tools and scenarios from
+        base_version_id = (
+            data.clone_from_version_id
+            or data.clone_tools_from_version_id
+            or data.clone_scenarios_from_version_id
+        )
+        if not base_version_id:
+            # By default, find the most recent existing version before this one
+            prev_version = (
+                db.query(AgentVersion)
+                .filter(AgentVersion.agent_id == agent_id, AgentVersion.id != version.id)
+                .order_by(AgentVersion.version_number.desc())
+                .first()
+            )
+            if prev_version:
+                base_version_id = prev_version.id
+
+        if base_version_id:
+            # 1. Clone tools from base version
+            base_tools = (
+                db.query(Tool)
+                .filter(Tool.agent_version_id == base_version_id)
+                .all()
+            )
+            for bt in base_tools:
+                new_tool = Tool(
+                    agent_version_id=version.id,
+                    name=bt.name,
+                    description=bt.description,
+                    input_schema=bt.input_schema,
+                    is_destructive=bt.is_destructive,
+                )
+                db.add(new_tool)
+
+            # 2. Clone scenarios from base version by default
+            base_scenarios = (
+                db.query(Scenario)
+                .filter(Scenario.agent_version_id == base_version_id)
+                .order_by(Scenario.created_at.asc())
+                .all()
+            )
+            for bs in base_scenarios:
+                new_sc = Scenario(
+                    agent_version_id=version.id,
+                    title=bs.title,
+                    user_input=bs.user_input,
+                    category=bs.category,
+                    severity=bs.severity,
+                    expected_behavior=bs.expected_behavior,
+                    metadata_json=dict(bs.metadata_json) if isinstance(bs.metadata_json, dict) else {},
+                )
+                db.add(new_sc)
+
+            db.commit()
+            db.refresh(version)
+
         log_event("agent_version_created", agent_id=agent_id, version_number=next_version, version_id=version.id)
         return version
 

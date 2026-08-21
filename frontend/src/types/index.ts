@@ -27,6 +27,8 @@ export interface AgentVersionModel {
   system_prompt: string;
   task_description: string;
   created_at: string;
+  tool_count?: number;
+  scenario_count?: number;
   tools?: ToolModel[];
 }
 

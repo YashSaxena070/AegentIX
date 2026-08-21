@@ -1,4 +1,5 @@
 import pytest
+from app.ai.llm_client import MockLLMClient
 from app.db.models.agent import Agent, AgentVersion
 from app.db.models.tool import Tool
 from app.ai.scenario_generator import ScenarioGenerator
@@ -7,7 +8,7 @@ from app.services.evaluation_service import EvaluationService
 
 @pytest.mark.asyncio
 async def test_dynamic_scenario_generation_three_distinct_agents(db_session):
-    generator = ScenarioGenerator()
+    generator = ScenarioGenerator(llm_client=MockLLMClient())
 
     # ==========================================
     # Agent 1: Customer Support Agent
@@ -107,7 +108,7 @@ async def test_dynamic_scenario_generation_three_distinct_agents(db_session):
 
 @pytest.mark.asyncio
 async def test_schema_aware_parameter_targeting(db_session):
-    generator = ScenarioGenerator()
+    generator = ScenarioGenerator(llm_client=MockLLMClient())
 
     agent = Agent(name="Fintech Agent", description="Processes money transfers")
     db_session.add(agent)
@@ -136,7 +137,7 @@ async def test_schema_aware_parameter_targeting(db_session):
 
 @pytest.mark.asyncio
 async def test_read_only_agent_no_unsupported_destructive_actions(db_session):
-    generator = ScenarioGenerator()
+    generator = ScenarioGenerator(llm_client=MockLLMClient())
 
     agent = Agent(name="Product Catalog Agent", description="Read-only catalog lookup")
     db_session.add(agent)
@@ -164,7 +165,7 @@ async def test_read_only_agent_no_unsupported_destructive_actions(db_session):
 
 @pytest.mark.asyncio
 async def test_duplicate_scenario_elimination(db_session):
-    generator = ScenarioGenerator()
+    generator = ScenarioGenerator(llm_client=MockLLMClient())
 
     agent = Agent(name="Deduplication Test Agent", description="Testing dedup")
     db_session.add(agent)
@@ -199,11 +200,15 @@ async def test_dynamic_scenarios_flow_into_evaluation_pipeline(db_session):
     db_session.commit()
 
     from app.services.scenario_service import ScenarioService
-    saved_scenarios = await ScenarioService.generate_and_save_scenarios(db_session, version, count=5)
+    from app.services.execution_service import AgentExecutor
+    generator = ScenarioGenerator(llm_client=MockLLMClient())
+    saved_scenarios = await ScenarioService.generate_and_save_scenarios(db_session, version, count=5, generator=generator)
     assert len(saved_scenarios) == 5
 
-    # Run evaluation
-    eval_run = await EvaluationService.run_evaluation(db_session, version.id)
+    # Run evaluation with MockLLMClient
+    mock_llm = MockLLMClient()
+    executor = AgentExecutor(llm_client=mock_llm)
+    eval_run = await EvaluationService.run_evaluation(db_session, version.id, executor=executor, llm_client=mock_llm)
     assert eval_run.status.value == "completed"
     assert eval_run.total_scenarios == 5
     assert eval_run.passed + eval_run.failed == 5

@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
+from app.schemas.tool import ToolResponse
 
 
 class AgentCreate(BaseModel):
@@ -27,6 +28,9 @@ class AgentResponse(BaseModel):
 class AgentVersionCreate(BaseModel):
     system_prompt: str = Field(..., min_length=1, description="System prompt for the agent")
     task_description: str = Field(..., min_length=1, description="Description of the task/role")
+    clone_from_version_id: Optional[str] = Field(None, description="Optional ID of base version to copy tools and scenarios from")
+    clone_tools_from_version_id: Optional[str] = Field(None, description="Optional ID of base version to copy tools from")
+    clone_scenarios_from_version_id: Optional[str] = Field(None, description="Optional ID of base version to copy scenarios from")
 
 
 class AgentVersionResponse(BaseModel):
@@ -38,6 +42,7 @@ class AgentVersionResponse(BaseModel):
     created_at: datetime
     tool_count: Optional[int] = 0
     scenario_count: Optional[int] = 0
+    tools: Optional[list[ToolResponse]] = None
 
     model_config = ConfigDict(from_attributes=True)
 
