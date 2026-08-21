@@ -1,6 +1,6 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import field_validator
-from typing import Optional
+from typing import Optional, Union, Any
 
 
 class Settings(BaseSettings):
@@ -19,8 +19,25 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "openai/gpt-oss-120b"
     LLM_BASE_URL: Optional[str] = None
 
-    # CORS
-    CORS_ORIGINS: list[str] = ["*"]
+    # CORS Allowed Origins
+    CORS_ORIGINS: list[str] = [
+        "https://aegentix.vercel.app",
+        "http://localhost:5173",
+        "http://localhost:3000",
+        "http://127.0.0.1:5173",
+        "http://127.0.0.1:3000",
+        "*",
+    ]
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, v: Any) -> list[str]:
+        if isinstance(v, str):
+            origins = [x.strip() for x in v.split(",") if x.strip()]
+            return origins if origins else ["https://aegentix.vercel.app", "*"]
+        elif isinstance(v, list):
+            return v
+        return ["https://aegentix.vercel.app", "*"]
 
     @field_validator("LLM_API_KEY", mode="before")
     @classmethod

@@ -1,4 +1,16 @@
-const BASE_URL = '/api';
+// Resolve Backend API URL from environment variables
+const rawEnvUrl = (
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_LOCAL_API_URL ||
+  '/api'
+).trim().replace(/\/+$/, '');
+
+// Ensure `/api` prefix is appended properly if raw url is a root domain
+export const API_URL = rawEnvUrl.endsWith('/api')
+  ? rawEnvUrl
+  : rawEnvUrl === '' || rawEnvUrl === '/'
+  ? '/api'
+  : `${rawEnvUrl}/api`;
 
 export class ApiError extends Error {
   status: number;
@@ -13,8 +25,9 @@ export class ApiError extends Error {
 }
 
 export async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
-  const url = `${BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-  
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const url = `${API_URL}${cleanEndpoint}`;
+
   const headers: HeadersInit = {
     'Content-Type': 'application/json',
     ...(options.headers || {}),
