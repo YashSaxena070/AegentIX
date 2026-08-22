@@ -10,6 +10,7 @@ import {
   Briefcase,
   Settings,
   Shield,
+  ChevronsLeft,
 } from 'lucide-react';
 
 export type ActiveNavTab =
@@ -29,6 +30,8 @@ interface SideNavBarProps {
   scenarioCount?: number;
   failureCount?: number;
   versionCount?: number;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
 export const SideNavBar: React.FC<SideNavBarProps> = ({
@@ -37,6 +40,8 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
   scenarioCount,
   failureCount,
   versionCount,
+  isOpen = false,
+  onClose,
 }) => {
   const mainNavItems: { id: ActiveNavTab; label: string; icon: React.FC<any>; count?: number }[] = [
     { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
@@ -53,75 +58,90 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  const handleNavClick = (tab: ActiveNavTab) => {
+    onTabChange(tab);
+    if (onClose) {
+      onClose();
+    }
+  };
+
   return (
-    <aside
-      className="glass-panel"
-      style={{
-        width: 240,
-        minWidth: 240,
-        height: '100vh',
-        position: 'fixed',
-        left: 0,
-        top: 0,
-        backgroundColor: 'var(--bg-sidebar)',
-        borderRight: '1px solid var(--border-subtle)',
-        display: 'flex',
-        flexDirection: 'column',
-        zIndex: 30,
-        userSelect: 'none',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-      }}
-    >
-      {/* Brand Header */}
-      <div
-        style={{
-          padding: '24px 20px 20px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-        }}
-      >
-        <img
-          src="/logo.png"
-          alt="Aegentix Logo"
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 8,
-            objectFit: 'contain',
-            boxShadow: '0 2px 10px rgba(125, 211, 252, 0.25)',
-          }}
+    <>
+      {/* Mobile backdrop overlay */}
+      {isOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={onClose}
+          aria-hidden="true"
         />
-        <div>
-          <h1
-            style={{
-              fontSize: '1.2rem',
-              fontWeight: 800,
-              color: 'var(--primary)',
-              lineHeight: 1.1,
-              letterSpacing: '-0.02em',
-            }}
+      )}
+
+      <aside
+        className={`app-sidebar glass-panel ${isOpen ? 'open' : ''}`}
+      >
+        {/* Brand Header */}
+        <div
+          style={{
+            padding: '20px 18px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            borderBottom: '1px solid var(--border-subtle)',
+            flexShrink: 0,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <img
+              src="/logo.png"
+              alt="Aegentix Logo"
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: 8,
+                objectFit: 'contain',
+                boxShadow: '0 2px 10px rgba(125, 211, 252, 0.25)',
+              }}
+            />
+            <div>
+              <h1
+                style={{
+                  fontSize: '1.15rem',
+                  fontWeight: 800,
+                  color: 'var(--primary)',
+                  lineHeight: 1.1,
+                  letterSpacing: '-0.02em',
+                }}
+              >
+                Aegentix
+              </h1>
+              <p
+                style={{
+                  fontSize: '0.62rem',
+                  fontWeight: 700,
+                  color: 'var(--text-muted)',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.08em',
+                  marginTop: 2,
+                }}
+              >
+                Enterprise AI Safety
+              </p>
+            </div>
+          </div>
+
+          {/* Close Button for Mobile (<< Arrows) */}
+          <button
+            className="sidebar-close-btn"
+            onClick={onClose}
+            aria-label="Close navigation"
+            title="Close sidebar"
           >
-            Aegentix
-          </h1>
-          <p
-            style={{
-              fontSize: '0.65rem',
-              fontWeight: 700,
-              color: 'var(--text-muted)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.08em',
-              marginTop: 3,
-            }}
-          >
-            Enterprise AI Safety
-          </p>
+            <ChevronsLeft size={18} />
+          </button>
         </div>
-      </div>
 
       {/* Main Navigation List */}
-      <div style={{ flex: 1, overflowY: 'auto', padding: '8px 0' }}>
+      <div className="sidebar-nav-list" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '8px 0', overscrollBehavior: 'contain' }}>
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
           {mainNavItems.map((item) => {
             const Icon = item.icon;
@@ -129,7 +149,7 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
             return (
               <li key={item.id}>
                 <button
-                  onClick={() => onTabChange(item.id)}
+                  onClick={() => handleNavClick(item.id)}
                   style={{
                     width: '100%',
                     display: 'flex',
@@ -199,7 +219,7 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
             return (
               <li key={item.id}>
                 <button
-                  onClick={() => onTabChange(item.id)}
+                  onClick={() => handleNavClick(item.id)}
                   style={{
                     width: '100%',
                     display: 'flex',
@@ -241,6 +261,7 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
           alignItems: 'center',
           gap: 10,
           background: 'var(--bg-sidebar)',
+          flexShrink: 0,
         }}
       >
         <div
@@ -288,5 +309,6 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
         </div>
       </div>
     </aside>
+    </>
   );
 };

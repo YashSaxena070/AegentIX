@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     LLM_BASE_URL: Optional[str] = None
 
     # CORS Allowed Origins
-    CORS_ORIGINS: list[str] = [
+    CORS_ORIGINS: Union[list[str], str] = [
         "https://aegentix.vercel.app",
         "http://localhost:5173",
         "http://localhost:3000",

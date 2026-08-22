@@ -92,7 +92,7 @@ export const VersionList: React.FC<VersionListProps> = ({
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 18 }}>
           {versions.map((v) => {
             const isActive = selectedVersion?.id === v.id;
             return (

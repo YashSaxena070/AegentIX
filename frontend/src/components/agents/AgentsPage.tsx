@@ -192,7 +192,7 @@ export const AgentsPage: React.FC<AgentsPageProps> = ({
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 18 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 18 }}>
           {filteredAgents.map((agent) => {
             const isSelected = selectedAgent?.id === agent.id;
             const status = (agent.status || 'active').toLowerCase();

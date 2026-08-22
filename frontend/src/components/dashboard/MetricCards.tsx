@@ -23,11 +23,7 @@ export const MetricCards: React.FC<MetricCardsProps> = ({
 
   return (
     <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-        gap: 16,
-      }}
+      className="metric-cards-grid"
     >
       {/* 1. RELIABILITY */}
       <div className="card" style={{ padding: '18px 20px' }}>

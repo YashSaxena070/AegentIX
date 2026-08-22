@@ -25,7 +25,7 @@ class AgentService:
             v1 = AgentVersion(
                 agent_id=agent.id,
                 version_number=1,
-                system_prompt=data.system_prompt,
+                system_prompt=data.system_prompt.strip(),
                 task_description=data.task_description or data.description or "Initial baseline version",
             )
             db.add(v1)

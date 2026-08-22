@@ -11,7 +11,7 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const THEME_STORAGE_KEY = 'aegentix_theme';
+const THEME_STORAGE_KEY = 'aegentix_theme_mode';
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<Theme>(() => {
@@ -23,7 +23,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {
       // localStorage may fail in restricted iframe environments
     }
-    return 'dark'; // Default to dark mode matching the Aegentix theme design
+    return 'light'; // Default to light mode
   });
 
   const setTheme = (newTheme: Theme) => {

@@ -195,6 +195,97 @@ html.dark .app-layout::before {
   z-index: 0;
 }
 
+/* Sidebar structure */
+.app-sidebar {
+  width: 240px;
+  min-width: 240px;
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  position: fixed;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  background-color: var(--bg-sidebar);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  z-index: 50;
+  user-select: none;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sidebar-nav-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sidebar-close-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sidebar-close-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--primary);
+  border-color: var(--primary-border);
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+/* Header & Hamburger */
+.top-header-bar {
+  padding: 0 32px;
+}
+
+.mobile-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.mobile-menu-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--primary);
+  border-color: var(--primary-border);
+}
+
+.agent-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 14px;
+}
+
+@media (max-width: 560px) {
+  .agent-menu-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .main-content {
   flex: 1;
   min-width: 0;
@@ -206,18 +297,125 @@ html.dark .app-layout::before {
   z-index: 1;
 }
 
-@media (max-width: 768px) {
-  .main-content {
-    margin-left: 0;
-  }
-}
-
 .content-body {
   max-width: 1440px;
   width: 100%;
   margin: 0 auto;
   padding: 24px 32px 64px 32px;
   flex: 1;
+}
+
+/* Metric Cards Grid */
+.metric-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 768px) {
+  .top-header-bar {
+    padding: 0 14px;
+  }
+
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  .sidebar-close-btn {
+    display: inline-flex;
+  }
+
+  .app-sidebar {
+    width: 280px;
+    max-width: 84vw;
+    z-index: 1001;
+    transform: translateX(-100%);
+    box-shadow: none;
+  }
+
+  .app-sidebar.open {
+    transform: translateX(0);
+    box-shadow: 6px 0 32px rgba(0, 0, 0, 0.4);
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(10, 14, 26, 0.65);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 1000;
+    animation: sidebarFadeIn 0.2s ease;
+  }
+
+  .main-content {
+    margin-left: 0;
+  }
+
+  .content-body {
+    padding: 16px 14px 48px 14px;
+  }
+
+  .dashboard-grid-2col {
+    grid-template-columns: 1fr !important;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-content {
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-radius: 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .desktop-only-header-icon {
+    display: none !important;
+  }
+
+  .header-agent-title {
+    max-width: 140px !important;
+  }
+
+  .header-agent-subtitle {
+    max-width: 140px !important;
+  }
+
+  .metric-cards-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .metric-cards-grid .card {
+    padding: 12px 14px;
+  }
+}
+
+@media (max-width: 360px) {
+  .metric-cards-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .header-agent-title {
+    max-width: 100px !important;
+  }
+
+  .header-agent-subtitle {
+    display: none !important;
+  }
+}
+
+@keyframes sidebarFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .app-container {

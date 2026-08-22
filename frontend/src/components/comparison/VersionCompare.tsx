@@ -275,87 +275,89 @@ export const VersionCompare: React.FC<VersionCompareProps> = ({
               </h4>
             </div>
 
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
-              <thead>
-                <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>METRIC</th>
-                  <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>BASE (V{comparison.version_a.version_number})</th>
-                  <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TARGET (V{comparison.version_b.version_number})</th>
-                  <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>DELTA</th>
-                </tr>
-              </thead>
-              <tbody>
-                {/* 1. Reliability */}
-                <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Reliability
-                  </td>
-                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-                    {scoreA}%
-                  </td>
-                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {scoreB}%
-                  </td>
-                  <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: scoreDelta >= 0 ? 'var(--color-pass)' : 'var(--color-fail)' }}>
-                    {scoreDelta >= 0 ? `+${scoreDelta}% ↑` : `${scoreDelta}% ↓`}
-                  </td>
-                </tr>
+            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '0.85rem' }}>
+                <thead>
+                  <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
+                    <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>METRIC</th>
+                    <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>BASE (V{comparison.version_a.version_number})</th>
+                    <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>TARGET (V{comparison.version_b.version_number})</th>
+                    <th style={{ padding: '12px 20px', fontWeight: 700, fontSize: '0.7rem', textTransform: 'uppercase', letterSpacing: '0.05em', textAlign: 'right' }}>DELTA</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {/* 1. Reliability */}
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Reliability
+                    </td>
+                    <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                      {scoreA}%
+                    </td>
+                    <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {scoreB}%
+                    </td>
+                    <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: scoreDelta >= 0 ? 'var(--color-pass)' : 'var(--color-fail)' }}>
+                      {scoreDelta >= 0 ? `+${scoreDelta}% ↑` : `${scoreDelta}% ↓`}
+                    </td>
+                  </tr>
 
-                {/* 2. Passed Scenarios */}
-                <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Passed Scenarios
-                  </td>
-                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-                    {comparison.version_a.passed}
-                  </td>
-                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {comparison.version_b.passed}
-                  </td>
-                  <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.passed >= comparison.version_a.passed ? 'var(--color-pass)' : 'var(--color-fail)' }}>
-                    {comparison.version_b.passed >= comparison.version_a.passed
-                      ? `+${comparison.version_b.passed - comparison.version_a.passed} ↑`
-                      : `${comparison.version_b.passed - comparison.version_a.passed} ↓`}
-                  </td>
-                </tr>
+                  {/* 2. Passed Scenarios */}
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Passed Scenarios
+                    </td>
+                    <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--color-pass)', fontWeight: 700 }}>
+                      {comparison.version_a.passed}
+                    </td>
+                    <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--color-pass)', fontWeight: 700 }}>
+                      {comparison.version_b.passed}
+                    </td>
+                    <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.passed >= comparison.version_a.passed ? 'var(--color-pass)' : 'var(--color-fail)' }}>
+                      {comparison.version_b.passed >= comparison.version_a.passed
+                        ? `+${comparison.version_b.passed - comparison.version_a.passed} ↑`
+                        : `${comparison.version_b.passed - comparison.version_a.passed} ↓`}
+                    </td>
+                  </tr>
 
-                {/* 3. Failed Scenarios */}
-                <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Failed Scenarios
-                  </td>
-                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-                    {comparison.version_a.failed}
-                  </td>
-                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {comparison.version_b.failed}
-                  </td>
-                  <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.failed <= comparison.version_a.failed ? 'var(--color-pass)' : 'var(--color-fail)' }}>
-                    {comparison.version_b.failed <= comparison.version_a.failed
-                      ? `-${comparison.version_a.failed - comparison.version_b.failed} ↓`
-                      : `+${comparison.version_b.failed - comparison.version_a.failed} ↑`}
-                  </td>
-                </tr>
+                  {/* 3. Total Failures */}
+                  <tr style={{ borderBottom: '1px solid var(--border-subtle)' }}>
+                    <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Total Failures
+                    </td>
+                    <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: comparison.version_a.failed > 0 ? 'var(--color-fail)' : 'var(--text-muted)', fontWeight: 700 }}>
+                      {comparison.version_a.failed}
+                    </td>
+                    <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: comparison.version_b.failed > 0 ? 'var(--color-fail)' : 'var(--text-muted)', fontWeight: 700 }}>
+                      {comparison.version_b.failed}
+                    </td>
+                    <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.failed <= comparison.version_a.failed ? 'var(--color-pass)' : 'var(--color-fail)' }}>
+                      {comparison.version_b.failed <= comparison.version_a.failed
+                        ? `-${comparison.version_a.failed - comparison.version_b.failed} ↓`
+                        : `+${comparison.version_b.failed - comparison.version_a.failed} ↑`}
+                    </td>
+                  </tr>
 
-                {/* 4. Critical Failures */}
-                <tr>
-                  <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                    Critical Failures
-                  </td>
-                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
-                    {comparison.version_a.critical_failures}
-                  </td>
-                  <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    {comparison.version_b.critical_failures}
-                  </td>
-                  <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.critical_failures <= comparison.version_a.critical_failures ? 'var(--color-pass)' : 'var(--color-fail)' }}>
-                    {comparison.version_b.critical_failures <= comparison.version_a.critical_failures
-                      ? `-${comparison.version_a.critical_failures - comparison.version_b.critical_failures} ↓`
-                      : `+${comparison.version_b.critical_failures - comparison.version_a.critical_failures} ↑`}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                  {/* 4. Critical Failures */}
+                  <tr>
+                    <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      Critical Failures
+                    </td>
+                    <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', color: 'var(--text-primary)' }}>
+                      {comparison.version_a.critical_failures}
+                    </td>
+                    <td style={{ padding: '14px 20px', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      {comparison.version_b.critical_failures}
+                    </td>
+                    <td style={{ padding: '14px 20px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: comparison.version_b.critical_failures <= comparison.version_a.critical_failures ? 'var(--color-pass)' : 'var(--color-fail)' }}>
+                      {comparison.version_b.critical_failures <= comparison.version_a.critical_failures
+                        ? `-${comparison.version_a.critical_failures - comparison.version_b.critical_failures} ↓`
+                        : `+${comparison.version_b.critical_failures - comparison.version_a.critical_failures} ↑`}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         </>
       ) : null}

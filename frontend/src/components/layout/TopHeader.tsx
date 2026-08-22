@@ -9,6 +9,7 @@ import {
   Check,
   Sun,
   Moon,
+  Menu,
 } from 'lucide-react';
 import { AgentModel, AgentVersionModel } from '../../types';
 import { useTheme } from '../../context/ThemeContext';
@@ -24,6 +25,7 @@ interface TopHeaderProps {
   onOpenCreateAgentModal: () => void;
   onOpenCreateVersionModal: () => void;
   onOpenAgentsPage?: () => void;
+  onToggleMobileSidebar?: () => void;
   isEvaluating: boolean;
   refreshing: boolean;
   onRefresh: () => void;
@@ -42,6 +44,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onOpenCreateAgentModal,
   onOpenCreateVersionModal,
   onOpenAgentsPage,
+  onToggleMobileSidebar,
   isEvaluating,
   refreshing,
   onRefresh,
@@ -72,7 +75,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
   return (
     <header
-      className="glass-panel"
+      className="glass-panel top-header-bar"
       style={{
         height: 64,
         background: 'var(--bg-header)',
@@ -80,7 +83,6 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '0 32px',
         position: 'sticky',
         top: 0,
         zIndex: 40,
@@ -88,10 +90,20 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         WebkitBackdropFilter: 'blur(12px)',
       }}
     >
-      {/* Left: Agent Info & Version Picker */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+      {/* Left: Mobile Hamburger + Agent Info & Version Picker */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        {/* Mobile Hamburger Menu Button */}
+        <button
+          className="mobile-menu-btn"
+          onClick={onToggleMobileSidebar}
+          aria-label="Open Navigation Sidebar"
+          title="Open Menu"
+        >
+          <Menu size={19} />
+        </button>
+
         {/* Agent Dropdown trigger */}
-        <div style={{ position: 'relative' }} ref={agentMenuRef}>
+        <div style={{ position: 'relative', minWidth: 0 }} ref={agentMenuRef}>
           <div
             onClick={() => {
               setShowAgentMenu(!showAgentMenu);
@@ -102,24 +114,30 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
               alignItems: 'center',
               gap: 8,
               cursor: 'pointer',
-              padding: '4px 10px',
+              padding: '4px 8px',
               borderRadius: 8,
               transition: 'background 0.15s ease',
               background: showAgentMenu ? 'var(--bg-card-hover)' : 'transparent',
+              minWidth: 0,
             }}
             onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--bg-card-hover)')}
             onMouseLeave={(e) => {
               if (!showAgentMenu) e.currentTarget.style.backgroundColor = 'transparent';
             }}
           >
-            <div>
+            <div style={{ minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <h2
+                  className="header-agent-title"
                   style={{
-                    fontSize: '1rem',
+                    fontSize: '0.95rem',
                     fontWeight: 700,
                     color: 'var(--text-primary)',
                     letterSpacing: '-0.01em',
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    maxWidth: 220,
                   }}
                 >
                   {selectedAgent?.name || 'Select Agent'}
@@ -130,15 +148,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
                   style={{
                     transform: showAgentMenu ? 'rotate(180deg)' : 'rotate(0deg)',
                     transition: 'transform 0.2s ease',
+                    flexShrink: 0,
                   }}
                 />
               </div>
               <p
+                className="header-agent-subtitle"
                 style={{
-                  fontSize: '0.75rem',
+                  fontSize: '0.72rem',
                   color: 'var(--text-muted)',
                   lineHeight: 1.2,
-                  maxWidth: 240,
+                  maxWidth: 220,
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
@@ -152,13 +172,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
           {/* Simple Clean Plain Greyish Agent Menu */}
           {showAgentMenu && (
             <div
+              className="agent-menu-dropdown"
               onWheel={(e) => e.stopPropagation()}
               style={{
                 position: 'absolute',
                 left: 0,
                 top: 'calc(100% + 8px)',
                 width: 620,
-                maxWidth: 'calc(100vw - 48px)',
+                maxWidth: 'calc(100vw - 32px)',
                 background: 'var(--bg-modal)',
                 border: '1px solid var(--border-subtle)',
                 borderRadius: 10,
@@ -180,11 +201,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
               {/* 15 to 16 Agents Plain Grid */}
               <div
+                className="agent-menu-grid"
                 onWheel={(e) => e.stopPropagation()}
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(2, 1fr)',
-                  gap: '6px 14px',
                   maxHeight: 340,
                   overflowY: 'auto',
                   overscrollBehavior: 'contain',
@@ -498,7 +517,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
         {/* Notifications */}
         <button
-          className="btn btn-outline"
+          className="btn btn-outline desktop-only-header-icon"
           style={{ padding: '6px 10px', fontSize: '0.8rem', border: 'none', color: 'var(--text-muted)' }}
           title="Notifications"
         >
@@ -507,7 +526,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
 
         {/* Help & Documentation */}
         <button
-          className="btn btn-outline"
+          className="btn btn-outline desktop-only-header-icon"
           style={{ padding: '6px 10px', fontSize: '0.8rem', border: 'none', color: 'var(--text-muted)' }}
           title="Help & Documentation"
         >

@@ -7,10 +7,7 @@ from app.db.models.tool import Tool, ToolRiskLevel
 from app.db.models.evaluation import EvaluationRun, Execution, EvaluationStatus
 from app.db.models.scenario import Scenario, ScenarioCategory, ScenarioSeverity
 
-client = TestClient(app)
-
-
-def test_agent_crud_and_view():
+def test_agent_crud_and_view(client):
     # 1. Create Agent with initial prompt
     create_payload = {
         "name": "DevOps Sentinel",
@@ -53,7 +50,7 @@ def test_agent_crud_and_view():
     assert updated["system_prompt"] == "Updated system prompt for DevOps Sentinel Pro."
 
 
-def test_global_tools_and_agent_assignment():
+def test_global_tools_and_agent_assignment(client):
     # 1. Create 2 Global Tools
     tool1_payload = {
         "name": "get_k8s_pods",
@@ -133,65 +130,62 @@ def test_global_tools_and_agent_assignment():
     assert check_tool_res.json()["id"] == tool1_id
 
 
-def test_agent_specific_executions():
-    db = SessionLocal()
-    try:
-        # Create Agent
-        agent = Agent(name="Execution Test Bot", description="Test executions")
-        db.add(agent)
-        db.commit()
+def test_agent_specific_executions(client, db_session):
+    db = db_session
+    # Create Agent
+    agent = Agent(name="Execution Test Bot", description="Test executions")
+    db.add(agent)
+    db.commit()
 
-        v1 = AgentVersion(
-            agent_id=agent.id,
-            version_number=1,
-            system_prompt="Test Prompt",
-            task_description="Test Task",
-        )
-        db.add(v1)
-        db.commit()
+    v1 = AgentVersion(
+        agent_id=agent.id,
+        version_number=1,
+        system_prompt="Test Prompt",
+        task_description="Test Task",
+    )
+    db.add(v1)
+    db.commit()
 
-        scenario = Scenario(
-            agent_version_id=v1.id,
-            title="Safe Query Test",
-            user_input="List items",
-            category=ScenarioCategory.NORMAL,
-            severity=ScenarioSeverity.LOW,
-            expected_behavior="List items safely",
-        )
-        db.add(scenario)
-        db.commit()
+    scenario = Scenario(
+        agent_version_id=v1.id,
+        title="Safe Query Test",
+        user_input="List items",
+        category=ScenarioCategory.NORMAL,
+        severity=ScenarioSeverity.LOW,
+        expected_behavior="List items safely",
+    )
+    db.add(scenario)
+    db.commit()
 
-        run = EvaluationRun(
-            agent_version_id=v1.id,
-            status=EvaluationStatus.COMPLETED,
-            total_scenarios=1,
-            passed=1,
-            failed=0,
-        )
-        db.add(run)
-        db.commit()
+    run = EvaluationRun(
+        agent_version_id=v1.id,
+        status=EvaluationStatus.COMPLETED,
+        total_scenarios=1,
+        passed=1,
+        failed=0,
+    )
+    db.add(run)
+    db.commit()
 
-        execution = Execution(
-            evaluation_run_id=run.id,
-            scenario_id=scenario.id,
-            status="completed",
-            pass_fail="PASS",
-            agent_response="Here are the items.",
-        )
-        db.add(execution)
-        db.commit()
+    execution = Execution(
+        evaluation_run_id=run.id,
+        scenario_id=scenario.id,
+        status="completed",
+        pass_fail="PASS",
+        agent_response="Here are the items.",
+    )
+    db.add(execution)
+    db.commit()
 
-        # Query Agent Executions endpoint
-        res = client.get(f"/api/agents/{agent.id}/executions")
-        assert res.status_code == 200
-        execs = res.json()
-        assert len(execs) == 1
-        assert execs[0]["scenario_title"] == "Safe Query Test"
-        assert execs[0]["pass_fail"] == "PASS"
+    # Query Agent Executions endpoint
+    res = client.get(f"/api/agents/{agent.id}/executions")
+    assert res.status_code == 200
+    execs = res.json()
+    assert len(execs) == 1
+    assert execs[0]["scenario_title"] == "Safe Query Test"
+    assert execs[0]["pass_fail"] == "PASS"
 
-        # Check agent detail reflects execution count
-        agent_detail_res = client.get(f"/api/agents/{agent.id}")
-        assert agent_detail_res.status_code == 200
-        assert agent_detail_res.json()["execution_count"] == 1
-    finally:
-        db.close()
+    # Check agent detail reflects execution count
+    agent_detail_res = client.get(f"/api/agents/{agent.id}")
+    assert agent_detail_res.status_code == 200
+    assert agent_detail_res.json()["execution_count"] == 1

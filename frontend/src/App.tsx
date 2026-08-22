@@ -38,10 +38,34 @@ export const App: React.FC = () => {
   const [executions, setExecutions] = useState<ExecutionSummaryModel[]>([]);
 
   const [activeTab, setActiveTab] = useState<ActiveNavTab>('dashboard');
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [isEvaluating, setIsEvaluating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Close mobile sidebar on larger screen resize
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth > 768) {
+        setIsMobileSidebarOpen(false);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  // Lock body scroll when mobile sidebar is open
+  useEffect(() => {
+    if (isMobileSidebarOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isMobileSidebarOpen]);
 
   const [selectedExecutionId, setSelectedExecutionId] = useState<string | null>(null);
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
@@ -87,6 +111,12 @@ export const App: React.FC = () => {
   // 2. Fetch Dashboard & Scenarios when Agent or Version changes
   const loadData = useCallback(async () => {
     if (!selectedAgent || !selectedVersion) return;
+
+    // Version integrity check: ensure selectedVersion belongs to selectedAgent
+    const versionBelongsToAgent = selectedAgent.versions?.some((v) => v.id === selectedVersion.id);
+    if (!versionBelongsToAgent) {
+      return;
+    }
 
     setRefreshing(true);
     setError(null);
@@ -206,8 +236,11 @@ export const App: React.FC = () => {
       {/* 1. Left Side Navigation */}
       <SideNavBar
         activeTab={activeTab}
+        isOpen={isMobileSidebarOpen}
+        onClose={() => setIsMobileSidebarOpen(false)}
         onTabChange={(tab) => {
           setActiveTab(tab);
+          setIsMobileSidebarOpen(false);
           if (tab !== 'comparison') {
             setCompareVersionAId(undefined);
             setCompareVersionBId(undefined);
@@ -232,6 +265,7 @@ export const App: React.FC = () => {
           onOpenCreateAgentModal={() => setIsCreateAgentOpen(true)}
           onOpenCreateVersionModal={() => setIsCreateVersionOpen(true)}
           onOpenAgentsPage={() => setActiveTab('agents')}
+          onToggleMobileSidebar={() => setIsMobileSidebarOpen((prev) => !prev)}
           isEvaluating={isEvaluating}
           refreshing={refreshing}
           onRefresh={handleFullRefresh}
@@ -318,7 +352,7 @@ export const App: React.FC = () => {
                 />
 
                 {/* 3. Bottom 2-Column Row: Recent Evaluations + Failure Breakdown */}
-                <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20 }}>
+                <div className="dashboard-grid-2col" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 20 }}>
                   <RecentRunsTable runs={dashboard.recent_evaluations} />
                   <FailureBreakdownChart
                     categoryBreakdown={dashboard.failure_breakdown}
@@ -516,10 +550,17 @@ export const App: React.FC = () => {
         isOpen={isCreateAgentOpen}
         onClose={() => setIsCreateAgentOpen(false)}
         onAgentCreated={async (newAgent) => {
-          await fetchAgents();
-          setSelectedAgent(newAgent);
-          if (newAgent.versions && newAgent.versions.length > 0) {
-            setSelectedVersion(newAgent.versions[0]);
+          const freshAgents = await listAgents();
+          setAgents(freshAgents);
+          const fullNewAgent = freshAgents.find((a) => a.id === newAgent.id) || newAgent;
+          setSelectedAgent(fullNewAgent);
+          if (fullNewAgent.versions && fullNewAgent.versions.length > 0) {
+            setSelectedVersion(fullNewAgent.versions[fullNewAgent.versions.length - 1]);
+          } else {
+            setSelectedVersion(null);
+            setDashboard(null);
+            setScenarios([]);
+            setExecutions([]);
           }
           setActiveTab('dashboard');
         }}

@@ -98,6 +98,7 @@ export const ReliabilityCard: React.FC<ReliabilityCardProps> = ({
   return (
     <>
       <div
+        className="dashboard-grid-2col"
         style={{
           display: 'grid',
           gridTemplateColumns: '2fr 1fr',
