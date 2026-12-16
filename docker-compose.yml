@@ -1,5 +1,5 @@
 # Runs the whole app: database, API and web app.
-#   1. cp .env.example .env   and fill in SECRET_KEY and LLM_API_KEY
+#   1. cp .env.example .env   and fill in SECRET_KEY, POSTGRES_PASSWORD and LLM_API_KEY
 #   2. docker compose up --build
 #   3. open http://localhost:8080
 
@@ -9,7 +9,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: aegentix
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegentix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: aegentix
     volumes:
       - aegentix_pgdata:/var/lib/postgresql/data
@@ -29,7 +29,7 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: ${APP_ENV:-production}
-      DATABASE_URL: postgresql+psycopg://aegentix:${POSTGRES_PASSWORD:-aegentix}@db:5432/aegentix
+      DATABASE_URL: postgresql+psycopg://aegentix:${POSTGRES_PASSWORD}@db:5432/aegentix
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       LLM_API_KEY: ${LLM_API_KEY:?Set LLM_API_KEY in .env}
       LLM_BASE_URL: ${LLM_BASE_URL:-}
@@ -39,6 +39,7 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
       ALLOW_PRIVATE_URLS: ${ALLOW_PRIVATE_URLS:-}
       PARALLEL_TESTS: ${PARALLEL_TESTS:-4}
+      AGENT_TIMEOUT_SECONDS: ${AGENT_TIMEOUT_SECONDS:-60}
       DAILY_TOKEN_BUDGET: ${DAILY_TOKEN_BUDGET:-300000}
       SERVER_DAILY_TOKEN_BUDGET: ${SERVER_DAILY_TOKEN_BUDGET:-3000000}
       RUNS_PER_HOUR: ${RUNS_PER_HOUR:-20}

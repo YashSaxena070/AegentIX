@@ -37,13 +37,27 @@ so you can see whether a change made things better or worse.
 12. **Token monitor and cost limits.** Every call to your LLM is recorded. The Usage page and the
     meter in the top bar show tokens per day, per purpose and per agent. Identical calls are
     answered from a cache for free, and a daily token budget plus hourly run limits stop runaway bills.
+13. **Share reports.** Give other accounts access to one agent's results as a *reviewer* (can
+    correct verdicts) or a *viewer* (read only).
+14. **Production outcomes.** Your app can send outcomes from real use (completed, failed,
+    escalated, tool error) with the version, latency and tokens. Outcomes are masked for personal
+    data, kept for 30 days, and any one can be turned into a regression test.
+
+### How results are counted
+
+- **pass / fail** is the verdict on the agent's behavior.
+- **error** means the test could not be judged: the judge or the LLM provider failed, or the agent
+  timed out, could not be reached, or kept answering 429/5xx after two retries. Errors are left
+  out of the score, and a run with errors is never "ready to ship". Run it again.
+- An agent that answers with something unusable (HTTP 400, no reply field) **fails**: that is a
+  real fault of the agent.
 
 ## Run it
 
 ### With Docker (everything in one command)
 
 ```bash
-cp .env.example .env        # set SECRET_KEY and LLM_API_KEY
+cp .env.example .env        # set SECRET_KEY, POSTGRES_PASSWORD and LLM_API_KEY
 docker compose up --build
 ```
 
@@ -109,8 +123,14 @@ backend/app/
   sandbox.py       fake tool results so tests never touch real systems
   testgen.py       writes tests for an agent
   judge.py         rule checks + LLM judge -> pass / fail / error
+  outcomes.py      exact order ledger for tests with a fixed scenario (counts real refunds)
   runner.py        runs tests (with a simulated user), scores runs, background worker
-  routes/          one file per area: auth, agents, tests, runs, sandbox, usage
+  worker.py        runs the worker as its own process (set RUN_WORKER=false on the API)
+  policy.py        the release check: ready / blocked / inconclusive
+  privacy.py       masks personal data in imported conversations and production outcomes
+  demo_agent.py    the built-in ShopBot demo (v1 flawed, v2 fixed); demo_checks.py judges it offline
+  routes/          one file per area: auth, agents, tests, runs, sandbox, usage, monitoring,
+                   members (report sharing)
 backend/tests/     API and logic tests (fake LLM, throwaway database)
 
 frontend/src/
@@ -137,8 +157,15 @@ results come in.
 - Agent credentials (request headers) are encrypted at rest and never returned by the API.
 - Judge or LLM-provider failures are recorded as **errors**, not passes, and are left out of the
   score.
-- Free LLM tiers have tight rate limits. Aegentix waits and retries, but lower `PARALLEL_TESTS` or
-  `LLM_REQUESTS_PER_MINUTE` if you see "rate limit" errors.
+- Free LLM tiers have tight limits. Groq's free tier, for example, allows about 10 requests a
+  minute and 100 requests a day per model, and one 12-test run makes about 60 requests. Aegentix
+  waits and retries short limits; when the provider asks to wait more than a minute (a used-up
+  daily limit), it stops at once and records the tests as errors with that reason. Keep
+  `LLM_REQUESTS_PER_MINUTE` under your provider's limit and lower `PARALLEL_TESTS` if you see
+  "rate limit" errors. If the agent under test uses the same API key and model, it shares those
+  limits: give it a different model, or its slow replies show up as errors.
+- For more than one API server, run the worker separately (`python -m app.worker`) and set
+  `RUN_WORKER=false` on the API servers. The queue is shared safely through Postgres.
 - Cost controls (see `backend/app/config.py`): `DAILY_TOKEN_BUDGET` per user (default 300,000),
   `RUNS_PER_HOUR` (20), `TEST_WRITES_PER_HOUR` (10), `LLM_REQUESTS_PER_MINUTE` (30) and
   `LLM_CACHE_HOURS` (24). Set `LLM_PRICE_INPUT_PER_M` / `LLM_PRICE_OUTPUT_PER_M` to see dollars.

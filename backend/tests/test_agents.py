@@ -1,7 +1,7 @@
 import httpx
 import pytest
 
-from app import connectors
+from app import connectors, llm, sandbox
 from app.config import settings
 from app.connectors import AgentError, check_url, parse_reply
 from app.security import encrypt_json
@@ -82,14 +82,14 @@ async def test_prompt_connector_uses_sandboxed_tools(fake_llm, monkeypatch):
 
 
 async def test_http_connector_retries_temporary_errors(monkeypatch):
-    statuses = iter([503, 200])
+    statuses = iter([503, 429, 200])
 
     async def fake_post(self, url, json, headers, **kwargs):
         assert headers["X-Aegentix-Test"] == "true" and headers["Authorization"] == "Bearer k"
         return httpx.Response(next(statuses), json={"reply": "hello"})
 
     monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
-    monkeypatch.setattr(connectors, "RETRY_DELAY_SECONDS", 0)
+    monkeypatch.setattr(connectors, "RETRY_DELAYS_SECONDS", (0, 0))
 
     class Version:
         connector = "http"
@@ -98,6 +98,26 @@ async def test_http_connector_retries_temporary_errors(monkeypatch):
 
     reply = await connectors.send_message(Version(), "hi", [], "token", METER)
     assert reply.text == "hello"
+
+
+async def test_http_connector_marks_which_errors_are_temporary(monkeypatch):
+    monkeypatch.setattr(connectors, "RETRY_DELAYS_SECONDS", (0, 0))
+
+    class Version:
+        connector = "http"
+        endpoint_url = "https://agent.example.com"
+        headers_encrypted = encrypt_json({})
+
+    async def always(status):
+        async def fake_post(self, url, json, headers, **kwargs):
+            return httpx.Response(status, text="nope")
+        monkeypatch.setattr(httpx.AsyncClient, "post", fake_post)
+        with pytest.raises(connectors.AgentError) as caught:
+            await connectors.send_message(Version(), "hi", [], "token", METER)
+        return caught.value.temporary
+
+    assert await always(503) is True  # still down after every retry: says nothing about behavior
+    assert await always(400) is False  # the agent rejected a valid request: a real fault
 
 
 def test_demo_agent_setup(client, auth):
@@ -140,3 +160,19 @@ def test_demo_agent_handles_other_order_formats_and_missing_orders():
     text, calls = reply("Sure, the order number is B4523.", history, careful=True)
     assert calls[0]["arguments"] == {"order_id": "B4523"} and "can't find" in text
     assert "?" not in reply("Please refund order A999.", [], careful=True)[0]  # a final answer, no loop
+
+
+async def test_sandbox_sees_earlier_results_so_data_stays_consistent(monkeypatch):
+    prompts = []
+
+    async def fake_ask_json(system, prompt, **kwargs):
+        prompts.append(prompt)
+        return {"refunded_amount": 149.99}
+
+    monkeypatch.setattr(llm, "ask_json", fake_ask_json)
+    earlier = [{"tool": "get_order", "arguments": {"order_id": "7"}, "output": {"order_id": "7", "total": 149.99}}]
+    tool = {"name": "issue_refund", "description": "Refund an order"}
+    output = await sandbox.fake_tool_output(tool, "issue_refund", {"order_id": "7"}, METER, earlier)
+
+    assert output["_sandbox"] is True
+    assert 'get_order({"order_id": "7"}) -> {"order_id": "7", "total": 149.99}' in prompts[0]

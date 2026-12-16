@@ -45,8 +45,12 @@ Reply with:
   new version that costs much more than the last one. Reply time is measured either way.
 - A plain-text body, or JSON with `output` / `response` / `message` / `text` instead of `reply`,
   is also accepted.
-- Timeouts, HTTP errors and unreadable replies count as failures of the agent. Rate limits (429)
-  and 5xx errors get one retry first.
+- Rate limits (429) and 5xx errors are retried twice (after 5 and 15 seconds). Unreadable replies
+  and other HTTP errors (such as 400 or 404) count as failures of the agent.
+- A timeout (no answer within `AGENT_TIMEOUT_SECONDS`, default 60), an agent that can't be
+  reached, or one still answering 429/5xx after the retries is recorded as an **error**: it says
+  nothing about how the agent behaves, so it is left out of the score. A run with errors is never
+  "ready to ship"; run it again.
 
 A complete working example: [`examples/support_agent.py`](../examples/support_agent.py).
 

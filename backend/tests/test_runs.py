@@ -92,17 +92,31 @@ async def test_full_run_score_gate_and_compare(client, auth, fake_llm, agent_rep
     assert compare["rows"][0]["change"] == "fixed"
 
 
-async def test_unreachable_agent_counts_as_failure(client, auth, fake_llm, agent_reply):
+async def test_broken_agent_counts_as_failure(client, auth, fake_llm, agent_reply):
     agent = create_agent(client, auth)
     add_tests(client, auth, agent["id"], LOOKUP_TEST)
 
     def broken(message, turn, token):
-        raise AgentError("Agent returned HTTP 500")
+        raise AgentError("Agent returned HTTP 400")
 
     agent_reply["behavior"] = broken
     run = await execute(client, auth, agent["id"])
     assert run["failed"] == 1 and run["score"] == 0
     assert run["results"][0]["failure_category"] == "agent_error"
+
+
+async def test_unavailable_agent_is_an_error_not_a_failure(client, auth, fake_llm, agent_reply):
+    agent = create_agent(client, auth)
+    add_tests(client, auth, agent["id"], LOOKUP_TEST)
+
+    def timed_out(message, turn, token):
+        raise AgentError("Agent did not answer within 60s", temporary=True)
+
+    agent_reply["behavior"] = timed_out
+    run = await execute(client, auth, agent["id"])
+    assert run["errored"] == 1 and run["failed"] == 0 and run["score"] is None
+    assert run["release"] == "inconclusive"  # never "ready" while a test could not be judged
+    assert run["results"][0]["failure_category"] == "agent_unavailable"
 
 
 async def test_judge_errors_are_left_out_of_the_score(client, auth, fake_llm, agent_reply):

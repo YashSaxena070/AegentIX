@@ -60,6 +60,43 @@ async def test_identical_calls_are_answered_from_the_cache(client, auth, fake_cl
     assert fake_client.calls == 2
 
 
+async def test_used_up_provider_limit_stops_at_once(client, auth, fake_client):
+    import httpx
+    from openai import RateLimitError
+
+    async def limited(**request):
+        fake_client.calls += 1
+        response = httpx.Response(429, headers={"retry-after": "864"},
+                                  request=httpx.Request("POST", "https://llm.example.com"))
+        raise RateLimitError("requests per day", response=response, body=None)
+
+    fake_client.chat.completions.create = limited
+    with pytest.raises(llm.LLMError, match="wait 15 min"):
+        await llm.ask_json("system", "question", meter=Meter(user_id(client, auth), "judge"))
+    assert fake_client.calls == 1  # no point retrying for 14 minutes
+
+
+async def test_rejected_json_mode_is_asked_again_without_it(client, auth, fake_client):
+    import httpx
+    from openai import BadRequestError
+
+    requests = []
+
+    async def picky(**request):
+        requests.append(request)
+        if "response_format" in request:
+            response = httpx.Response(400, request=httpx.Request("POST", "https://llm.example.com"))
+            raise BadRequestError("Failed to generate JSON", response=response,
+                                  body={"code": "json_validate_failed"})
+        message = SimpleNamespace(content='Here you go:\n```json\n{"ok": true}\n```', tool_calls=None)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)],
+                               usage=SimpleNamespace(prompt_tokens=10, completion_tokens=5))
+
+    fake_client.chat.completions.create = picky
+    assert await llm.ask_json("system", "question", meter=Meter(user_id(client, auth), "judge")) == {"ok": True}
+    assert len(requests) == 2 and "response_format" not in requests[1]
+
+
 async def test_daily_budget_stops_llm_calls_and_new_runs(client, auth, fake_client, monkeypatch):
     monkeypatch.setattr(settings, "DAILY_TOKEN_BUDGET", 100)
     meter = Meter(user_id(client, auth), "judge")

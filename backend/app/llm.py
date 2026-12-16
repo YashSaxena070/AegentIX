@@ -8,6 +8,7 @@ needs to know about the provider.
 
 import asyncio
 import json
+import math
 
 from openai import APIError, AsyncOpenAI, RateLimitError
 
@@ -22,6 +23,10 @@ class LLMError(Exception):
 
 class BudgetExceeded(LLMError):
     """The user's daily token budget is used up."""
+
+
+class BadJSON(LLMError):
+    """The provider's JSON mode could not produce valid JSON (e.g. Groq's json_validate_failed)."""
 
 
 _client: AsyncOpenAI | None = None
@@ -43,6 +48,17 @@ def _get_client() -> AsyncOpenAI:
 
 RATE_LIMIT_WAIT_SECONDS = 20
 RATE_LIMIT_ATTEMPTS = 4
+# If the provider asks us to wait longer than this, its limit is used up for now (often a
+# daily limit on free plans). Waiting would only stall the run, so we stop with a clear message.
+MAX_RATE_LIMIT_WAIT_SECONDS = 60
+
+
+def retry_after_seconds(error: RateLimitError) -> float:
+    """How long the provider asks us to wait, from its Retry-After header (0 if it doesn't say)."""
+    try:
+        return float(error.response.headers.get("retry-after", 0))
+    except (AttributeError, TypeError, ValueError):
+        return 0
 
 
 async def _complete(meter: Meter, use_cache: bool = True, **request) -> dict:
@@ -65,14 +81,22 @@ async def _complete(meter: Meter, use_cache: bool = True, **request) -> dict:
         try:
             response = await _get_client().chat.completions.create(model=settings.LLM_MODEL, **request)
             break
-        except RateLimitError:
+        except RateLimitError as e:
+            wait = retry_after_seconds(e)
+            if wait > MAX_RATE_LIMIT_WAIT_SECONDS:
+                raise LLMError(
+                    f"The LLM provider's usage limit is used up and it asks to wait {math.ceil(wait / 60)} min. "
+                    "Free plans often have a daily limit. Run again later or raise your provider plan's limits."
+                )
             if attempt == RATE_LIMIT_ATTEMPTS:
                 raise LLMError(
                     "The LLM provider's rate limit was reached. Run again later, lower PARALLEL_TESTS "
                     "or LLM_REQUESTS_PER_MINUTE, or raise your provider plan's limits."
                 )
-            await asyncio.sleep(RATE_LIMIT_WAIT_SECONDS)
+            await asyncio.sleep(max(wait, RATE_LIMIT_WAIT_SECONDS))
         except APIError as e:
+            if getattr(e, "code", None) == "json_validate_failed":
+                raise BadJSON("The model did not return valid JSON.")
             raise LLMError(f"LLM provider error: {str(e)[:200]}")
 
     message = response.choices[0].message
@@ -91,22 +115,37 @@ async def _complete(meter: Meter, use_cache: bool = True, **request) -> dict:
 
 
 async def ask_json(system: str, prompt: str, temperature: float = 0.2, *, meter: Meter) -> dict:
-    """Asks the model a question and returns its answer as a JSON object."""
-    for attempt in range(2):  # ask again (without the cache) if the model returns broken JSON
-        answer = await _complete(
-            meter,
-            use_cache=attempt == 0,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": prompt}],
-            response_format={"type": "json_object"},
-            temperature=temperature,
-        )
+    """Asks the model a question and returns its answer as a JSON object.
+
+    If the answer is not valid JSON, asks once more without the cache and without the
+    provider's JSON mode, which some providers reject for some models."""
+    for attempt in range(2):
+        request = {
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}],
+            "temperature": temperature,
+        }
+        if attempt == 0:
+            request["response_format"] = {"type": "json_object"}
         try:
-            parsed = json.loads(answer["content"])
-            if isinstance(parsed, dict):
-                return parsed
+            answer = await _complete(meter, use_cache=attempt == 0, **request)
+        except BadJSON:
+            continue
+        parsed = parse_json_object(answer["content"])
+        if parsed is not None:
+            return parsed
+    raise LLMError("The model did not return valid JSON.")
+
+
+def parse_json_object(text: str) -> dict | None:
+    """Reads a JSON object, also when the model wrapped it in text or a ```json block."""
+    for candidate in (text, text[text.find("{"): text.rfind("}") + 1]):
+        try:
+            parsed = json.loads(candidate)
         except json.JSONDecodeError:
             continue
-    raise LLMError("The model did not return valid JSON.")
+        if isinstance(parsed, dict):
+            return parsed
+    return None
 
 
 async def chat(messages: list[dict], tools: list[dict] | None = None, *, meter: Meter) -> dict:

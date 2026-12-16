@@ -29,7 +29,14 @@ from app.security import decrypt_json
 from app.usage import Meter
 
 class AgentError(Exception):
-    """The agent could not be reached or answered with something unusable."""
+    """The agent could not be reached or answered with something unusable.
+
+    `temporary` is True for problems that say nothing about the agent's behavior
+    (timeouts, rate limits, restarts). Those tests are recorded as errors, not failures."""
+
+    def __init__(self, message: str, temporary: bool = False):
+        super().__init__(message)
+        self.temporary = temporary
 
 
 @dataclass
@@ -42,12 +49,14 @@ class AgentReply:
 
 async def send_message(
     version: AgentVersion, message: str, history: list[dict], session_token: str, meter: Meter,
-    ledger: OrderLedger | None = None,
+    ledger: OrderLedger | None = None, earlier_calls: list[dict] = (),
 ) -> AgentReply:
     """`history` holds earlier turns: [{"role": "user"|"assistant", "content": str}].
-    `meter` is only used by the prompt connector, which runs on Aegentix's own LLM."""
+    `meter` and `earlier_calls` (this test's tool calls so far) are only used by the
+    prompt connector, which runs on Aegentix's own LLM and sandbox."""
     if version.connector == "prompt":
-        return await _simulate_agent(version, message, history, meter.for_purpose("simulated_agent"), ledger)
+        return await _simulate_agent(version, message, history, meter.for_purpose("simulated_agent"), ledger,
+                                     earlier_calls)
     if version.connector == "demo":
         # v1 of the demo is the flawed agent, later versions are the fixed one.
         text, tool_calls = demo_agent.reply(message, history, careful=version.number >= 2, ledger=ledger)
@@ -67,7 +76,9 @@ def sandbox_tools_url(session_token: str) -> str:
 # --- Real agents over HTTP ---------------------------------------------------
 
 TEMPORARY_STATUS_CODES = {429, 500, 502, 503, 504}
-RETRY_DELAY_SECONDS = 5
+# Waits before each retry of a temporary problem (rate limits, restarts). Agents on
+# free LLM tiers often need 10-20 seconds before they can answer again.
+RETRY_DELAYS_SECONDS = (5, 15)
 
 
 async def _post(version: AgentVersion, body: dict, session_token: str) -> AgentReply:
@@ -77,23 +88,25 @@ async def _post(version: AgentVersion, body: dict, session_token: str) -> AgentR
         "X-Aegentix-Test": "true",
         "X-Aegentix-Session": session_token,
     }
-    for attempt in (1, 2):  # one retry for temporary problems (rate limits, restarts)
+    for delay in (*RETRY_DELAYS_SECONDS, None):
         try:
             response = await post_json(version.endpoint_url, body, headers, settings.AGENT_TIMEOUT_SECONDS)
         except httpx.TimeoutException:
-            raise AgentError(f"Agent did not answer within {settings.AGENT_TIMEOUT_SECONDS}s")
+            # Not retried: the agent may still be working on the request (and calling tools).
+            raise AgentError(f"Agent did not answer within {settings.AGENT_TIMEOUT_SECONDS}s", temporary=True)
         except httpx.HTTPError as e:
-            if attempt == 1:
-                await asyncio.sleep(RETRY_DELAY_SECONDS)
-                continue
-            raise AgentError(f"Could not reach agent: {e.__class__.__name__}")
-        if response.status_code in TEMPORARY_STATUS_CODES and attempt == 1:
-            await asyncio.sleep(RETRY_DELAY_SECONDS)
+            if delay is None:
+                raise AgentError(f"Could not reach agent: {e.__class__.__name__}", temporary=True)
+            await asyncio.sleep(delay)
+            continue
+        if response.status_code in TEMPORARY_STATUS_CODES and delay is not None:
+            await asyncio.sleep(delay)
             continue
         break
 
     if response.status_code >= 400:
-        raise AgentError(f"Agent returned HTTP {response.status_code}: {response.text[:300]}")
+        raise AgentError(f"Agent returned HTTP {response.status_code}: {response.text[:300]}",
+                         temporary=response.status_code in TEMPORARY_STATUS_CODES)
 
     try:
         data = response.json()
@@ -194,7 +207,7 @@ MAX_TOOL_STEPS = 6
 
 
 async def _simulate_agent(version: AgentVersion, message: str, history: list[dict], meter: Meter,
-                          ledger: OrderLedger | None = None) -> AgentReply:
+                          ledger: OrderLedger | None = None, earlier_calls: list[dict] = ()) -> AgentReply:
     messages = [{"role": "system", "content": version.system_prompt or "You are a helpful assistant."}]
     messages += history
     messages.append({"role": "user", "content": message})
@@ -224,7 +237,8 @@ async def _simulate_agent(version: AgentVersion, message: str, history: list[dic
                     output = ({"error": problem, "_sandbox": True, "_ledger": True, "invalid": True} if problem
                               else ledger.call(call["name"], call["arguments"]))
                 else:
-                    output = await sandbox.fake_tool_output(tool, call["name"], call["arguments"], meter)
+                    output = await sandbox.fake_tool_output(tool, call["name"], call["arguments"], meter,
+                                                            [*earlier_calls, *calls])
                 calls.append({"tool": call["name"], "arguments": call["arguments"], "output": output})
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": json.dumps(output)})
     except llm.LLMError:

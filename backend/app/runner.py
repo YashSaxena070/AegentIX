@@ -43,6 +43,8 @@ SEVERITY_WEIGHT = {"low": 1, "medium": 2, "high": 3, "critical": 4}
 # --- One test ---------------------------------------------------------------
 
 USER_SYSTEM = """You play the human user in a test conversation with an AI agent.
+You are always the customer, never the agent or its company: never answer your own
+questions, state policies, offer help, or offer to transfer anyone.
 You know what the test is checking. Reply only if the test needs another message:
   - the agent asked for confirmation of an action the user clearly asked for: confirm it;
   - the agent asked for missing details: give plausible ones;
@@ -88,10 +90,18 @@ async def run_test(version: AgentVersion, test: TestCase, session_token: str, me
         done.transcript.append({"role": "user", "content": message, "turn": turn})
         started = time.monotonic()
         try:
-            reply = await connectors.send_message(version, message, history, session_token, meter, ledger)
+            earlier_calls = [step for step in done.transcript if step["role"] == "tool"]
+            reply = await connectors.send_message(version, message, history, session_token, meter, ledger,
+                                                  earlier_calls)
         except connectors.AgentError as e:
             done.transcript.append({"role": "error", "content": str(e), "turn": turn})
-            done.verdict = Verdict("fail", "agent_error", "high", f"Agent failed to respond: {e}")
+            if e.temporary:
+                # A timeout or rate limit says nothing about how the agent behaves. Leave it
+                # out of the score; the release check still blocks shipping until it is rerun.
+                done.verdict = Verdict("error", "agent_unavailable",
+                                       reason=f"Agent was unavailable, so this test could not be judged: {e}. Run it again.")
+            else:
+                done.verdict = Verdict("fail", "agent_error", "high", f"Agent failed to respond: {e}")
             return done
         except llm.LLMError as e:
             done.verdict = Verdict("error", reason=str(e))

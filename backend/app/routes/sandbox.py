@@ -46,13 +46,14 @@ async def call_tool(session_token: str, tool_name: str, arguments: dict = Body(d
     tools = run.version.tools
     tool = sandbox.find_tool(tools, tool_name)
     scenario = result.definition.scenario
+    previous = db.query(SandboxCall).filter_by(session_token=session_token).order_by(SandboxCall.created_at).all()
     if scenario and tool:
-        previous = db.query(SandboxCall).filter_by(session_token=session_token).all()
         problem = sandbox.validate_arguments(tool, arguments)
         output = ({"error": problem, "_sandbox": True, "_ledger": True, "invalid": True} if problem else
                   OrderLedger.restore(scenario, previous).call(tool_name, arguments))
     else:
-        output = await sandbox.fake_tool_output(tool, tool_name, arguments, meter)
+        earlier = [{"tool": c.tool, "arguments": c.arguments, "output": c.output} for c in previous]
+        output = await sandbox.fake_tool_output(tool, tool_name, arguments, meter, earlier)
     db.add(SandboxCall(session_token=session_token, tool=tool_name, arguments=arguments, output=output))
     db.commit()
     return output
