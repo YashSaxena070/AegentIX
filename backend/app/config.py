@@ -58,6 +58,16 @@ class Settings(BaseSettings):
     def is_production(self) -> bool:
         return self.APP_ENV == "production"
 
+    @field_validator("DATABASE_URL")
+    @classmethod
+    def use_installed_postgres_driver(cls, url: str) -> str:
+        """Hosts like Neon and Render hand out postgres:// or postgresql:// URLs. SQLAlchemy
+        reads those as the psycopg2 driver; this app installs psycopg (version 3)."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix):]
+        return url
+
     @field_validator("ALLOW_PRIVATE_URLS", mode="before")
     @classmethod
     def empty_means_default(cls, value):

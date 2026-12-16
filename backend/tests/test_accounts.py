@@ -41,3 +41,12 @@ def test_users_cannot_see_each_others_agents(client, auth):
     assert client.get(f"/api/agents/{agent['id']}", headers=other).status_code == 404
     assert client.get("/api/agents", headers=other).json() == []
     assert client.delete(f"/api/agents/{agent['id']}", headers=other).status_code == 404
+
+
+def test_hosted_postgres_urls_use_the_installed_driver():
+    from app.config import Settings
+
+    neon = "postgresql://owner:secret@ep-x.neon.tech/neondb?sslmode=require"
+    assert Settings(DATABASE_URL=neon).DATABASE_URL == "postgresql+psycopg://owner:secret@ep-x.neon.tech/neondb?sslmode=require"
+    assert Settings(DATABASE_URL="postgres://u:p@h/db").DATABASE_URL == "postgresql+psycopg://u:p@h/db"
+    assert Settings(DATABASE_URL="sqlite:///local.db").DATABASE_URL == "sqlite:///local.db"
