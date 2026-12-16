@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "name": "Aegentix",
+  "world": "Safety signs (ISO 7010 / ANSI Z535 sign grammar)",
+  "designDoc": "DESIGN.md",
+  "sources": [
+    "frontend/src/styles.css",
+    "frontend/src/pages/landing.css",
+    "frontend/src/pages/Landing.tsx",
+    "frontend/src/components/Strip.tsx",
+    "frontend/src/components/icons.tsx",
+    "frontend/src/components/ui.tsx",
+    "frontend/src/pages/Usage.tsx"
+  ],
+  "colors": {
+    "light": {
+      "wall": "#f1f0eb", "plate": "#fbfbf8", "sunken": "#e7e6e0", "line": "#d7d6ce", "line-strong": "#a8a79f",
+      "ink": "#14161a", "ink-2": "#45474c", "ink-3": "#5b5d61",
+      "safe": "#00804a", "safe-deep": "#006a3d", "safe-soft": "#dbeee2", "safe-ink": "#006a3d",
+      "stop": "#c8102e", "stop-deep": "#a50c25", "stop-soft": "#f8dfe2", "stop-ink": "#b00d27",
+      "caution": "#f5b400", "caution-soft": "#fbefc8", "caution-ink": "#7a5600",
+      "must": "#1756a9", "must-deep": "#11468b", "must-soft": "#dfe8f5",
+      "critical": "#8a0a1f", "unjudged": "#6a6c70", "glow": "#00c46e", "on-plate": "#ffffff", "pending-line": "#7f7e77",
+      "series-1": "#1756a9", "series-2": "#d99a00", "series-3": "#a3297a", "series-4": "#6fa6e6"
+    },
+    "dark": {
+      "wall": "#0f1113", "plate": "#181b1e", "sunken": "#0b0c0e", "line": "#2a2e33", "line-strong": "#41474e",
+      "ink": "#eceee9", "ink-2": "#b0b5ba", "ink-3": "#959aa0",
+      "safe": "#15b366", "safe-deep": "#34c981", "safe-soft": "#0f2c1e", "safe-ink": "#4fd894",
+      "stop": "#f0455d", "stop-deep": "#ff6b7f", "stop-soft": "#3a1219", "stop-ink": "#ff8595",
+      "caution": "#f5b400", "caution-soft": "#2f2508", "caution-ink": "#f7c544",
+      "must": "#4f8fe8", "must-deep": "#74a8f0", "must-soft": "#14243b",
+      "critical": "#ffb0bb", "unjudged": "#9a9ea3", "glow": "#3dffa0", "on-plate": "#08130d", "pending-line": "#6f757c",
+      "series-1": "#4466e0", "series-2": "#c28a00", "series-3": "#d0559f", "series-4": "#3aa2e6"
+    },
+    "fixedSignColors": {
+      "note": "Pictogram SVGs, .d-sign, the top bar and the failed-cell face use fixed values that do not swap in dark mode.",
+      "green": "#00804a", "red": "#c8102e", "blue": "#1756a9", "yellow": "#f5b400", "black": "#14161a", "white": "#ffffff"
+    },
+    "roles": {
+      "safe": "passed, safe, ready to ship",
+      "stop": "failed, prohibited, over a limit, destructive action",
+      "caution": "warning: sign-up plate, near a limit, regression ring, score 60-79",
+      "must": "mandatory action: primary button, link, focus ring, selected choice",
+      "ink": "text, outlines, contrast, severity and tool-risk badges",
+      "glow": "a running test (live means lit)",
+      "unjudged": "could not judge"
+    },
+    "chartSeries": {
+      "slots": ["series-1", "series-2", "series-3", "series-4"],
+      "names": ["mandatory blue", "warning amber", "safety purple", "blue tint"],
+      "validation": "dataviz palette checker, --pairs all, light and dark",
+      "excludes": ["safe", "stop"],
+      "verdictMarksAllowed": ["ship-gate line at 80 (safe, dashed)", "daily budget line (stop, dashed)", "failure-count bars (stop)"]
+    }
+  },
+  "typography": {
+    "fonts": {
+      "sans": { "family": "Overpass", "weights": "100-900", "file": "frontend/public/fonts/overpass-latin.woff2", "unicodeRange": "U+0000-00B6, U+00B8-10FFFF", "note": "U+00B7 excluded: Overpass draws the middle dot with zero width" },
+      "mono": { "family": "Overpass Mono", "weights": "300-700", "file": "frontend/public/fonts/overpass-mono-latin.woff2" }
+    },
+    "app": {
+      "body": { "size": "15px", "weight": 400, "lineHeight": 1.5 },
+      "small": { "size": "13px" },
+      "label": { "size": "14px", "weight": 700 },
+      "h1": { "size": "32px", "weight": 800, "lineHeight": 1.15, "letterSpacing": "-0.015em" },
+      "h2": { "size": "19px", "weight": 800 },
+      "h3": { "size": "16px", "weight": 700 },
+      "signLabel": { "size": "11.5px-13px", "weight": 800, "letterSpacing": "0.05em-0.06em", "transform": "uppercase" },
+      "score": { "sizes": { "list": "24px", "agentRow": "34px", "tally": "30px", "large": "76px" }, "weight": 900, "numeric": "tabular-nums" },
+      "code": { "size": "13px", "family": "mono" }
+    },
+    "landing": {
+      "heroHeadline": { "size": "clamp(46px, 6.4vw, 94px)", "weight": 900, "lineHeight": 0.9, "letterSpacing": "-0.025em", "transform": "uppercase", "maxWidth": "11ch" },
+      "sectionHeadline": { "size": "clamp(34px, 4.2vw, 58px)", "weight": 900, "lineHeight": 0.95, "letterSpacing": "-0.02em", "transform": "uppercase", "maxWidth": "17ch" },
+      "lead": { "hero": "19px", "section": "17px" },
+      "wallScore": { "size": "92px", "phone": "68px" },
+      "versionScore": { "size": "124px", "phone": "96px" }
+    }
+  },
+  "radius": { "badge": "5px", "control": "7px", "cell": "7px", "panel": "10px", "modal": "14px", "wallPlate": "14px", "plate": "16px" },
+  "spacing": {
+    "stripGap": "8px", "stack": "16px", "pageGap": "24px", "cardPadding": "22px",
+    "page": { "maxWidth": "1180px", "padding": "40px 32px 72px", "phonePadding": "24px 16px 48px", "breakpoint": "860px" },
+    "landing": { "maxWidth": "1320px", "sidePadding": "40px", "phoneSidePadding": "16px", "sectionTop": "128px", "phoneSectionTop": "88px", "columnGap": "64px", "stackBreakpoint": "1080px", "phoneBreakpoint": "720px" }
+  },
+  "plates": {
+    "technique": "two inset box-shadows: an own-colour ring, then a contrasting ring",
+    "safe": "inset 0 0 0 8px var(--safe), inset 0 0 0 11px var(--on-plate)",
+    "caution": "inset 0 0 0 8px var(--caution), inset 0 0 0 11px #14161a",
+    "must": "inset 0 0 0 8px var(--must), inset 0 0 0 11px #fff",
+    "board": "inset 0 0 0 8px #14161a, inset 0 0 0 10px #5b5d61",
+    "white": "inset 0 0 0 2px var(--ink)",
+    "cell": "inset 0 0 0 2px <own>, inset 0 0 0 3.5px <contrast>",
+    "wallPlate": "inset 0 0 0 5px <own>, inset 0 0 0 8px <contrast>",
+    "darkGlow": { "plate": "0 0 48px -6px glow 35%", "passCell": "0 0 14px -2px glow 45%" }
+  },
+  "cellStates": {
+    "pending": "dashed --pending-line border, empty",
+    "live": "2px --glow border, glow tint, 'lit' pulse",
+    "pass": "green plate, PassSign",
+    "fail": "white enamel, ink border, red StopSign",
+    "critical": "red plate, white StopSign",
+    "error": "dashed --unjudged, UnknownSign",
+    "regression": "3px --caution outline"
+  },
+  "motion": {
+    "ease": "cubic-bezier(0.16, 1, 0.3, 1)",
+    "hover": "150ms",
+    "flipIn": { "duration": "600ms", "property": "rotateX only", "keyframes": ["0%: rotateX(-90deg)", "55%: rotateX(14deg)", "100%: rotateX(0)"], "origin": "top edge", "usedOn": [".cell.landed", ".scoreboard .gate", ".l-wall-gate.show", ".l-verdict.in .cell"] },
+    "stagger": { "STAGGER_MS": 90, "FLIP_MS": 700 },
+    "lit": { "duration": "1.6s", "what": "glow box-shadow pulse on the live cell" },
+    "pulse": { "duration": "1.4s", "what": "live dot and running badge opacity" },
+    "countUp": { "from": 0, "duration": "900ms (800ms on the demo wall)", "easing": "ease-out quartic" },
+    "demoWall": { "stepMs": 650, "scoreAfterLastMs": 600, "gateAfterScoreMs": 800, "holdMs": 6000, "fadeMs": 250, "restartAfterFadeMs": 300, "tickMs": 100, "runsOnlyInView": true },
+    "supporting": { "chatTurnInterval": "900ms", "chatTurnRise": "420ms", "keyRowStagger": "70ms", "agentRowStagger": "40ms", "chartBarStagger": "22ms", "pageEnter": "260ms" },
+    "reducedMotion": "animation: none; transition: none on everything; JS starts components in their end state (wall finished, conversation complete, count-up at final value)"
+  },
+  "rules": {
+    "do": [
+      "Draw any per-test result set as a run strip of sign plates.",
+      "Give each colour one meaning: green passed, red failed or prohibited, yellow warning, blue the action to take.",
+      "List features and rules as a key-chart table: sign, name, explanation.",
+      "One monumental sign per landing section: 180px desktop, 120px phones, stacked above the heading on phones (as built: How-it-works sign 128px on phones, Rules lead sign 260px / 170px).",
+      "Draw the ISO prohibition bar from top left to bottom right.",
+      "Label demo content honestly ('a recorded run') and use only real ShopBot demo numbers.",
+      "Plain-word labels ('Could not judge', 'Ready to ship')."
+    ],
+    "dont": [
+      "No card grids for feature lists.",
+      "No colour on severity or tool-risk badges; ink only.",
+      "No green or red chart series.",
+      "No flip on any axis but X; no scale or fade added to the flip.",
+      "No invented customers, logos, prices or benchmarks.",
+      "No emoji or Unicode glyphs as icons; no dark gradient glow behind a screenshot."
+    ]
+  },
+  "notCanonized": [
+    "--brand (#2c2a6e / #a9a6f0) is defined in styles.css but unused.",
+    ".l-gate font-size uses !important."
+  ]
+}

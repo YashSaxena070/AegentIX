@@ -1,0 +1,11 @@
+# Never copy secrets, local databases or build output into images.
+**/.env
+**/.env.*
+!**/.env.example
+**/*.db
+**/__pycache__
+**/.pytest_cache
+.git
+frontend
+examples
+*.pdf

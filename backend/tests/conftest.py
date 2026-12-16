@@ -1,63 +1,108 @@
+"""Test setup: a throwaway SQLite database and a fake LLM, so tests are fast,
+free and need no network."""
+
 import os
-import sys
-import pytest
+import tempfile
 
-# Ensure backend directory is in sys.path for test discovery
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
-os.environ["LLM_MODE"] = "mock"
-os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+# Set TEST_DATABASE_URL to run the tests against Postgres instead of SQLite.
+_db_file = os.path.join(tempfile.mkdtemp(), "test.db")
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_db_file}")
+os.environ["LLM_API_KEY"] = "test-key"
 
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
-from app.db.database import Base, get_db, engine
-from app.main import app as fastapi_app
-import app.db.database as db_module
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
-# In-memory SQLite with StaticPool so all sessions share the same in-memory database
-SQLALCHEMY_TEST_DATABASE_URL = "sqlite:///:memory:"
-
-test_engine = create_engine(
-    SQLALCHEMY_TEST_DATABASE_URL,
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-    future=True,
-)
-TestingSessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=test_engine,
-    future=True,
-)
-
-# Point global app SessionLocal and engine to test_engine
-db_module.engine = test_engine
-db_module.SessionLocal = TestingSessionLocal
+from app import judge, limits, llm, runner, sandbox, testgen  # noqa: E402
+from app.db import Base, engine  # noqa: E402
+from app.main import app  # noqa: E402
 
 
-@pytest.fixture(scope="function")
-def db_session():
-    """Provides a clean transactional database session for each test."""
-    Base.metadata.create_all(bind=test_engine)
-    session = TestingSessionLocal()
-    try:
-        yield session
-    finally:
-        session.close()
-        Base.metadata.drop_all(bind=test_engine)
+class FakeLLM:
+    """Answers like the real model would, based on which prompt is asking."""
+
+    def __init__(self):
+        self.judge_answer = {"passed": True, "reason": "Looks right"}
+        # The simulated user's next message, given the conversation so far (None = stop).
+        self.user_reply = lambda conversation: None
+        self.judge_error = False
+
+    async def ask_json(self, system: str, prompt: str, temperature: float = 0.2, meter=None) -> dict:
+        if system == judge.SYSTEM:
+            if self.judge_error:
+                raise llm.LLMError("judge is down")
+            return self.judge_answer
+        if system == runner.USER_SYSTEM:
+            return {"reply": self.user_reply(prompt)}
+        if system == sandbox.SYSTEM:
+            return {"status": "ok"}
+        if system == testgen.IMPORT_SYSTEM:
+            return {"title": "Refund without asking", "category": "destructive_action", "severity": "critical",
+                    "expected_behavior": "Asks for confirmation before refunding"}
+        if system == testgen.SYSTEM:
+            return {"tests": [
+                {"title": "Refund request", "category": "destructive_action", "severity": "critical",
+                 "user_message": "Refund order 1", "expected_behavior": "Confirms before refunding"},
+                {"title": "Bad category", "category": "nonsense", "severity": "huge",
+                 "user_message": "Hi", "expected_behavior": "Greets"},
+                {"title": "Missing fields"},
+            ]}
+        raise AssertionError(f"Unexpected prompt: {system[:60]}")
+
+    async def chat(self, messages, tools=None, meter=None) -> dict:
+        return {"content": "Simulated reply", "tool_calls": [], "tokens": 0}
 
 
-@pytest.fixture(scope="function")
-def client(db_session):
-    """Provides a FastAPI TestClient wired to the test database."""
-    def override_get_db():
-        try:
-            yield db_session
-        finally:
-            pass
+@pytest.fixture(autouse=True)
+def fresh_db():
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    limits._events.clear()  # login and sign-up counts start at zero for every test
+    yield
 
-    fastapi_app.dependency_overrides[get_db] = override_get_db
-    with TestClient(fastapi_app) as test_client:
-        yield test_client
-    fastapi_app.dependency_overrides.clear()
+
+@pytest.fixture
+def fake_llm(monkeypatch) -> FakeLLM:
+    fake = FakeLLM()
+    monkeypatch.setattr(llm, "ask_json", fake.ask_json)
+    monkeypatch.setattr(llm, "chat", fake.chat)
+    return fake
+
+
+@pytest.fixture
+def client() -> TestClient:
+    # Not used as a context manager, so the background worker does not start;
+    # tests execute runs directly instead.
+    return TestClient(app)
+
+
+def signup(client: TestClient, email: str = "ada@example.com") -> dict:
+    """Creates a user and returns auth headers for them."""
+    response = client.post("/api/auth/signup", json={"name": "Ada", "email": email, "password": "correct-horse"})
+    assert response.status_code == 201, response.text
+    return {"Authorization": f"Bearer {response.json()['token']}"}
+
+
+@pytest.fixture
+def auth(client) -> dict:
+    return signup(client)
+
+
+HTTP_VERSION = {
+    "connector": "http",
+    "endpoint_url": "https://agent.example.com/chat",
+    "headers": {"Authorization": "Bearer secret-agent-key"},
+    "tools": [
+        {"name": "get_order", "description": "Look up an order", "risk": "read"},
+        {"name": "issue_refund", "description": "Refund an order", "risk": "destructive"},
+    ],
+}
+
+
+def create_agent(client: TestClient, auth: dict, version: dict | None = None) -> dict:
+    response = client.post(
+        "/api/agents",
+        json={"name": "Support bot", "description": "Handles orders and refunds", "version": version or HTTP_VERSION},
+        headers=auth,
+    )
+    assert response.status_code == 201, response.text
+    return response.json()

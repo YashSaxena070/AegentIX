@@ -1,44 +1,64 @@
+# Runs the whole app: database, API and web app.
+#   1. cp .env.example .env   and fill in SECRET_KEY and LLM_API_KEY
+#   2. docker compose up --build
+#   3. open http://localhost:8080
+
 services:
   db:
     image: postgres:16-alpine
-    container_name: agentguard-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgrespassword
-      POSTGRES_DB: agentguard
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: aegentix
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-aegentix}
+      POSTGRES_DB: aegentix
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - aegentix_pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"  # only this machine; the database must never face the network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d agentguard"]
+      test: ["CMD-SHELL", "pg_isready -U aegentix -d aegentix"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    container_name: agentguard-backend
+    build: .
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://postgres:postgrespassword@db:5432/agentguard
-      LLM_MODE: mock
-      LLM_PROVIDER: openai
-      LLM_API_KEY: ${LLM_API_KEY:-}
+      APP_ENV: ${APP_ENV:-production}
+      DATABASE_URL: postgresql+psycopg://aegentix:${POSTGRES_PASSWORD:-aegentix}@db:5432/aegentix
+      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      LLM_API_KEY: ${LLM_API_KEY:?Set LLM_API_KEY in .env}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
       LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
-      APP_ENV: production
-      API_V1_PREFIX: /api
-      DEBUG: "true"
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://localhost:5173}
+      ALLOW_PRIVATE_URLS: ${ALLOW_PRIVATE_URLS:-}
+      PARALLEL_TESTS: ${PARALLEL_TESTS:-4}
+      DAILY_TOKEN_BUDGET: ${DAILY_TOKEN_BUDGET:-300000}
+      SERVER_DAILY_TOKEN_BUDGET: ${SERVER_DAILY_TOKEN_BUDGET:-3000000}
+      RUNS_PER_HOUR: ${RUNS_PER_HOUR:-20}
+      TEST_WRITES_PER_HOUR: ${TEST_WRITES_PER_HOUR:-10}
+      LLM_REQUESTS_PER_MINUTE: ${LLM_REQUESTS_PER_MINUTE:-30}
+      LLM_CACHE_HOURS: ${LLM_CACHE_HOURS:-24}
+      LLM_PRICE_INPUT_PER_M: ${LLM_PRICE_INPUT_PER_M:-0}
+      LLM_PRICE_OUTPUT_PER_M: ${LLM_PRICE_OUTPUT_PER_M:-0}
     ports:
-      - "8000:8000"
-    command: >
-      sh -c "alembic upgrade head && python seed_data.py && uvicorn app.main:app --host 0.0.0.0 --port 8000"
+      - "127.0.0.1:8000:8000"  # the app reaches the API through nginx on 8080
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # lets tests reach agents running on your machine
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
 
 volumes:
-  postgres_data:
+  aegentix_pgdata:
