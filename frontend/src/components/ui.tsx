@@ -8,11 +8,14 @@ export function useLoad<T>(load: () => Promise<T>, deps: DependencyList) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState('');
   const generation = useRef(0);
+  const pending = useRef(false);
   const reload = useCallback(() => {
     const request = ++generation.current;
+    pending.current = true;
     load().then(value => {
       if (request === generation.current) {setError('');setData(value);}
-    }).catch(e => {if (request === generation.current) setError(e.message);});
+    }).catch(e => {if (request === generation.current) setError(e.message);})
+      .finally(() => { if (request === generation.current) pending.current = false; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
   useEffect(() => {
@@ -21,7 +24,9 @@ export function useLoad<T>(load: () => Promise<T>, deps: DependencyList) {
     reload();
     return () => { generation.current++; };
   }, [reload]);
-  return { data, error, reload, setData };
+  // Background ticks should never invalidate a slow request. Explicit refreshes still can.
+  const poll = useCallback(() => { if (!pending.current) reload(); }, [reload]);
+  return { data, error, reload, poll, setData };
 }
 
 export function scoreClass(score: number | null) {

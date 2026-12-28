@@ -27,6 +27,7 @@ from datetime import timedelta
 from sqlalchemy.orm import Session
 
 from app import alerts, connectors, demo_checks, llm, usage, outcomes
+from app import operations
 from app.config import settings
 from app.privacy import expire_observations
 from app.db import SessionLocal
@@ -274,13 +275,13 @@ async def execute_run(run_id: str) -> None:
         db.commit()
         log.info("Run %s completed: score=%s tokens=%s", run.id, run.score, run.eval_tokens)
     except Exception as e:
-        log.exception("Run %s crashed", run_id)
+        operations.report_exception('run.execute', e)
         db.rollback()
         run = db.get(Run, run_id, populate_existing=True, with_for_update=True)
         if not run or run.status != 'running':
             return
         run.status = "failed"
-        run.error = f"Run stopped unexpectedly: {e}"
+        run.error = 'Run stopped unexpectedly. Start a new run.'
         run.finished_at = now()
         db.commit()
     finally:
@@ -381,7 +382,8 @@ def start_scheduled_runs() -> None:
                 continue
             busy = db.query(Run).filter(Run.agent_id == agent.id, Run.status.in_(["queued", "running"])).first()
             try:
-                usage.check_can_start_run(db, agent.owner_id)
+                if not busy:
+                    usage.check_can_start_run(db, agent.owner_id)
             except usage.LimitReached as e:
                 log.warning("Skipped scheduled run for agent %s: %s", agent.id, e)
                 continue
@@ -391,7 +393,20 @@ def start_scheduled_runs() -> None:
                 log.info("Started scheduled run for agent %s", agent.id)
 
 
+async def send_pending_alerts() -> None:
+    while True:
+        try:
+            await operations.deliver_alerts()
+        except Exception as exc:
+            operations.report_exception('worker.alerts', exc)
+        await asyncio.sleep(60)
+
+
 async def worker_loop() -> None:
+    await asyncio.gather(run_queue(), send_pending_alerts())
+
+
+async def run_queue() -> None:
     log.info("Run worker started")
     active: set[asyncio.Task] = set()
     last_cleanup = 0.0
@@ -401,12 +416,13 @@ async def worker_loop() -> None:
                 fail_stale_runs()
                 start_scheduled_runs()
                 usage.prune_cache()
+                operations.prune_expired()
                 expire_observations()
                 last_cleanup = time.monotonic()
             while len(active) < MAX_RUNS_AT_ONCE and (run_id := claim_next_run()):
                 task = asyncio.create_task(execute_run(run_id))
                 active.add(task)
                 task.add_done_callback(active.discard)
-        except Exception:
-            log.exception("Worker error")
+        except Exception as exc:
+            operations.report_exception('worker.loop', exc)
         await asyncio.sleep(2)

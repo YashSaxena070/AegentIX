@@ -1,0 +1,84 @@
+name: Roll back application
+on:
+  workflow_dispatch:
+    inputs:
+      expected:
+        description: Current main commit (40 characters)
+        type: string
+        required: true
+      target:
+        description: Earlier verified release on main with the same migrations (40 characters)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+concurrency:
+  group: production-rollback
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+      - name: Prepare a compatible candidate on the disposable runner
+        env:
+          EXPECTED: ${{ inputs.expected }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          candidate=$(python scripts/rollback.py "$EXPECTED" "$TARGET")
+          git checkout --detach "$candidate"
+      - name: Verify application tests
+        working-directory: backend
+        run: |
+          python -m pip install -r requirements.txt
+          python -m pytest -q
+      - name: Verify web build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+  release:
+    needs: validate
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+      - name: Push a new forward commit without rewriting history
+        env:
+          EXPECTED: ${{ inputs.expected }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$EXPECTED"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          candidate=$(python3 scripts/rollback.py "$EXPECTED" "$TARGET")
+          git push origin "$candidate:refs/heads/main"
+          echo "ROLLBACK_SHA=$candidate" >> "$GITHUB_ENV"
+      - name: Verify rolled-back production
+        run: python3 scripts/check_production.py --expected "$ROLLBACK_SHA" --attempts 30 --delay 25
+      - name: Alert the operator
+        if: failure()
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RECOVERY_FROM: ${{ secrets.RECOVERY_FROM }}
+          OPS_ALERT_EMAIL: ${{ secrets.OPS_ALERT_EMAIL }}
+        run: python3 scripts/notify.py release

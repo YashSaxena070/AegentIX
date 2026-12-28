@@ -1,0 +1,90 @@
+name: Daily encrypted backup
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/backup.yml', '.github/backup-recipient.txt', 'scripts/backup.py']
+  schedule:
+    - cron: '27 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: daily-database-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci_disposable
+          POSTGRES_DB: ci_restore
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d ci_restore"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check backup settings
+        id: settings
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          if [[ -z "$BACKUP_DATABASE_URL" && "$GITHUB_EVENT_NAME" == push ]]; then
+            echo '::warning::No BACKUP_DATABASE_URL yet. Scheduled runs will fail until the secret is set.'
+            echo 'enabled=false' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$BACKUP_AGE_RECIPIENT" && "$GITHUB_REPOSITORY_ID" == '1341739055' ]]; then
+            BACKUP_AGE_RECIPIENT=$(cat .github/backup-recipient.txt)
+          fi
+          if [[ -z "$BACKUP_DATABASE_URL" || -z "$BACKUP_AGE_RECIPIENT" ]]; then
+            echo '::error::Configure the backup connection and encryption recipient per docs/OPERATIONS.md.'
+            exit 1
+          fi
+          [[ "$BACKUP_AGE_RECIPIENT" =~ ^age1[a-z0-9]{58}$ ]]
+          echo "BACKUP_AGE_RECIPIENT=$BACKUP_AGE_RECIPIENT" >> "$GITHUB_ENV"
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: steps.settings.outputs.enabled == 'true'
+        with:
+          python-version: '3.12'
+      - name: Install archive tools
+        if: steps.settings.outputs.enabled == 'true'
+        env:
+          SERVICE: ${{ job.services.postgres.id }}
+        run: |
+          python -m pip install -r scripts/requirements-backup.txt
+          bash scripts/ci_pg_clients.sh "$SERVICE"
+      - name: Encrypt and restore into the disposable database
+        if: steps.settings.outputs.enabled == 'true'
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          RESTORE_DATABASE_URL: postgresql://ci:ci_disposable@127.0.0.1:5432/ci_restore
+        run: python scripts/backup.py drill "$RUNNER_TEMP/aegentix.dump.age"
+      - name: Retain only the verified encrypted archive
+        if: steps.settings.outputs.enabled == 'true'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: aegentix-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/aegentix.dump.age
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - name: Alert the operator
+        if: failure()
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RECOVERY_FROM: ${{ secrets.RECOVERY_FROM }}
+          OPS_ALERT_EMAIL: ${{ secrets.OPS_ALERT_EMAIL }}
+        run: python3 scripts/notify.py backup

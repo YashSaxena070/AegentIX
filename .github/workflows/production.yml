@@ -1,0 +1,36 @@
+name: Production health
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '13,43 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: production-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Wait for the exact Render and Vercel release
+        if: github.event_name == 'push'
+        run: python3 scripts/check_production.py --expected "$GITHUB_SHA" --attempts 30 --delay 25
+      - name: Check production availability
+        if: github.event_name != 'push'
+        run: python3 scripts/check_production.py --attempts 3 --delay 25
+      - name: Alert the operator
+        if: failure()
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RECOVERY_FROM: ${{ secrets.RECOVERY_FROM }}
+          OPS_ALERT_EMAIL: ${{ secrets.OPS_ALERT_EMAIL }}
+        run: python3 scripts/notify.py uptime

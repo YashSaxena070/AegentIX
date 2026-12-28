@@ -9,7 +9,7 @@ import type { Usage, UsageDay } from '../types';
 // Colors are the validated categorical slots 1-4 (see --series-* in styles.css).
 const GROUPS = [
   { key: 'user', label: 'Simulated user', purposes: ['simulated_user'] },
-  { key: 'judge', label: 'Judge', purposes: ['judge'] },
+  { key: 'judge', label: 'Judge and analysis', purposes: ['judge', 'diagnosis'] },
   { key: 'agent', label: 'Playing your agent', purposes: ['simulated_agent', 'sandbox'] },
   { key: 'writing', label: 'Writing tests', purposes: ['test_generation', 'test_import'] },
 ];
@@ -21,7 +21,16 @@ const shortDate = (date: string) =>
 
 export default function UsagePage() {
   const [days, setDays] = useState(14);
-  const { data, error } = useLoad(() => api.usage(days), [days]);
+  const { data, error, poll } = useLoad(async () => {
+    const usage = await api.usage(days);
+    return { ...usage, retryAt: Date.now() + (usage.provider_retry_after || 0) * 1000 };
+  }, [days]);
+
+  useEffect(() => {
+    if (!data?.provider_retry_after) return;
+    const timer = window.setTimeout(poll, Math.max(0, data.retryAt - Date.now()) + 250);
+    return () => window.clearTimeout(timer);
+  }, [data, poll]);
 
   if (error) return <ErrorText message={error} />;
   if (!data) return <Loading />;
@@ -38,6 +47,10 @@ export default function UsagePage() {
         </div>
       </div>
 
+      {data.provider_retry_after > 0 && <section role="status" className="card notice">
+        The model provider is cooling down. Try again after {new Date(data.retryAt).toLocaleString()}.
+        Cached responses are still available.
+      </section>}
       <BudgetPanel usage={data} />
 
       <section className="card">
@@ -71,7 +84,7 @@ export default function UsagePage() {
 function BudgetPanel({ usage }: { usage: Usage }) {
   const budget = usage.daily_budget;
   const share = budget ? usage.today_tokens / budget : 0;
-  const state = share >= 1 ? 'over' : share >= 0.75 ? 'near' : 'ok';
+  const state = share >= 1 ? 'over' : share >= (usage.alert_percent ?? 80) / 100 ? 'near' : 'ok';
   const cacheRate = usage.today_calls ? Math.round((usage.today_cached_calls / usage.today_calls) * 100) : 0;
 
   return (

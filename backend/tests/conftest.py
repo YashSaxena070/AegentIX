@@ -3,16 +3,25 @@ free and need no network."""
 
 import os
 import tempfile
+from urllib.parse import urlsplit
 
 # Set TEST_DATABASE_URL to run the tests against Postgres instead of SQLite.
 _db_file = os.path.join(tempfile.mkdtemp(), "test.db")
+if os.environ.get('TEST_DATABASE_URL'):
+    # This suite replaces the schema before every test. Require an explicitly named local test DB.
+    target = urlsplit(os.environ['TEST_DATABASE_URL'])
+    if (target.scheme.startswith('postgres') and
+            (target.hostname not in {'localhost', '127.0.0.1', '::1'} or not target.path.endswith('_tests') or target.query)):
+        raise RuntimeError('TEST_DATABASE_URL must be a disposable local database ending in _tests.')
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_db_file}")
 os.environ["LLM_API_KEY"] = "test-key"
+for name in ("OPS_WEBHOOK_URL", "OPS_ALERT_EMAIL", "RESEND_API_KEY", "RECOVERY_FROM", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_ID"):
+    os.environ[name] = ""
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import judge, limits, llm, runner, sandbox, testgen  # noqa: E402
+from app import judge, llm, runner, sandbox, testgen  # noqa: E402
 from app.db import Base, engine  # noqa: E402
 from app.main import app  # noqa: E402
 
@@ -56,7 +65,6 @@ class FakeLLM:
 def fresh_db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
-    limits._events.clear()  # login and sign-up counts start at zero for every test
     yield
 
 

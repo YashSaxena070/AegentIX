@@ -1,56 +1,78 @@
-"""Limits on login and sign-up, so nobody can guess passwords or create accounts in bulk.
-
-Counts are kept in memory, per server process. # shortcut: with several backend
-processes each keeps its own counts; move them to Redis or Postgres if you scale out.
-"""
-
+"""Shared sliding-window limits. Each reservation is serialized by the database."""
+import hashlib
+import hmac
 import ipaddress
-import time
-from collections import defaultdict, deque
+import math
+from datetime import timedelta
 
 from fastapi import HTTPException, Request
+from sqlalchemy.dialects.postgresql import insert as postgres_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
 
-LOGINS_PER_IP = (20, 15 * 60)  # 20 attempts per 15 minutes from one address
-FAILED_LOGINS_PER_EMAIL = (5, 15 * 60)  # 5 wrong passwords per 15 minutes for one account
-SIGNUPS_PER_IP = (5, 60 * 60)  # 5 new accounts per hour from one address
+from app.config import settings
+from app.db import SessionLocal
+from app.models import RateWindow, now
 
-_events: dict[str, deque[float]] = defaultdict(deque)
-
-
-def _recent(key: str, window: int) -> deque[float]:
-    """Timestamps for `key` within the last `window` seconds (older ones are dropped)."""
-    events = _events[key]
-    cutoff = time.monotonic() - window
-    while events and events[0] < cutoff:
-        events.popleft()
-    return events
+LOGINS_PER_IP = (20, 900)
+FAILED_LOGINS_PER_EMAIL = (5, 900)
+SIGNUPS_PER_IP = (5, 3600)
 
 
-def check(key: str, limit: tuple[int, int], message: str) -> None:
-    """Raises 429 if `key` already reached its limit. Does not count this request."""
-    count, window = limit
-    events = _recent(key, window)
-    if len(events) >= count:
-        wait_minutes = max(1, round((events[0] + window - time.monotonic()) / 60))
-        raise HTTPException(429, f"{message} Try again in {wait_minutes} minute{'s' if wait_minutes > 1 else ''}.")
+def insert_for(db: Session, table):
+    return (postgres_insert if db.get_bind().dialect.name == 'postgresql' else sqlite_insert)(table)
 
 
-def record(key: str) -> None:
-    _events[key].append(time.monotonic())
+def bucket(key: str) -> str:
+    return hmac.new(settings.SECRET_KEY.encode(), key.encode(), hashlib.sha256).hexdigest()
 
 
-def forget(key: str) -> None:
-    _events.pop(key, None)
+def reserve(db: Session, key: str, limit: tuple[int, int]) -> float:
+    """Return zero on success or seconds until the next slot. Caller commits the reservation."""
+    count, seconds = limit
+    if count <= 0:
+        return 0
+    digest = bucket(key)
+    # INSERT also takes SQLite's writer lock before reading. PostgreSQL locks just this key.
+    # The conflict path must acquire a lock too. Login success and expiry can delete a bucket.
+    db.execute(insert_for(db, RateWindow).values(key=digest, events=[], expires_at=now())
+               .on_conflict_do_update(index_elements=['key'], set_={'key': digest}))
+    row = db.query(RateWindow).filter_by(key=digest).with_for_update().populate_existing().one()
+    moment = now()
+    recent = [event for event in row.events if event > moment.timestamp() - seconds]
+    if len(recent) >= count:
+        return max(0.001, recent[-count] + seconds - moment.timestamp())
+    row.events = [*recent, moment.timestamp()]
+    row.expires_at = moment + timedelta(seconds=seconds)
+    db.flush()
+    return 0
+
+
+def take(key: str, limit: tuple[int, int], message: str) -> None:
+    # Attempts must survive an authentication failure / rollback of the request session.
+    with SessionLocal.begin() as db:
+        wait = reserve(db, key, limit)
+    if wait:
+        raise HTTPException(429, message, headers={'Retry-After': str(math.ceil(wait))})
+
+
+def forget(db: Session, key: str) -> None:
+    db.query(RateWindow).filter_by(key=bucket(key)).delete()
 
 
 def client_ip(request: Request) -> str:
-    """The caller's address. Behind our nginx (a private address) the real one is in X-Real-IP,
-    which nginx overwrites, so a client cannot fake it."""
-    host = request.client.host if request.client else "unknown"
+    host = request.client.host if request.client else 'unknown'
     try:
-        from_proxy = ipaddress.ip_address(host).is_private
+        peer = ipaddress.ip_address(host)
+        if settings.RENDER and peer.is_private and request.headers.get('cf-ray'):
+            # Render's public service is behind Cloudflare. Ignore any client-supplied
+            # prefix of the forwarded chain and prefer the edge's single address.
+            address = request.headers.get('cf-connecting-ip') or request.headers.get('x-forwarded-for', '').split(',')[-1]
+            return str(ipaddress.ip_address(address.strip()))
+        networks = [ipaddress.ip_network(item.strip()) for item in settings.TRUSTED_PROXY_CIDRS.split(',') if item.strip()]
+        if any(peer in network for network in networks):
+            # The last trusted hop must overwrite this header, as the bundled nginx does.
+            host = str(ipaddress.ip_address(request.headers.get('X-Real-IP', host)))
     except ValueError:
-        from_proxy = False
-    if from_proxy and request.headers.get("X-Real-IP"):
-        return request.headers["X-Real-IP"]
+        pass
     return host

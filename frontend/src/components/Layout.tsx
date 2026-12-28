@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import type { Usage } from '../types';
-import { BookIcon, BotIcon, ChartIcon, KeyIcon, LogoutIcon } from './icons';
+import { BookIcon, BotIcon, ChartIcon, KeyIcon, ListIcon, LogoutIcon, ShieldIcon } from './icons';
 import { formatTokens } from './ui';
 import { SceneSwitch } from './Scenery';
 
@@ -26,6 +26,8 @@ export default function Layout() {
           <span className="label">Setup</span>
           <NavLink to="/docs" title="Connect an agent"><BookIcon /> <span className="nav-text">Connect an agent</span></NavLink>
           <NavLink to="/settings" title="API keys"><KeyIcon /> <span className="nav-text">API keys</span></NavLink>
+          <NavLink to="/security" title="Security"><ShieldIcon /> <span className="nav-text">Security</span></NavLink>
+          <NavLink to="/organizations" title="Organizations"><ListIcon /> <span className="nav-text">Organizations</span></NavLink>
         </nav>
 
         <div className="side-foot">
@@ -34,7 +36,7 @@ export default function Layout() {
           <div className="user-row">
             <span className="avatar" aria-hidden="true">{initial}</span>
             <span className="email" title={user?.email}>{user?.email}</span>
-            <button className="ghost" onClick={signOut} title="Sign out" aria-label="Sign out"><LogoutIcon /></button>
+            <button className="ghost" onClick={() => void signOut()} title="Sign out" aria-label="Sign out"><LogoutIcon /></button>
           </div>
         </div>
       </aside>
@@ -64,7 +66,7 @@ function TokenPill() {
   if (!usage) return null;
   const budget = usage.daily_budget;
   const share = budget ? usage.today_tokens / budget : 0;
-  const state = share >= 1 ? 'over' : share >= 0.75 ? 'near' : '';
+  const state = share >= 1 ? 'over' : share >= (usage.alert_percent ?? 80) / 100 ? 'near' : '';
 
   return (
     <Link to="/usage" className={`token-pill ${state}`} title="Tokens Aegentix used on your LLM account today">

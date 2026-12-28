@@ -4,10 +4,8 @@ import base64
 import hashlib
 import json
 import secrets
-from datetime import datetime, timedelta, timezone
 
 import bcrypt
-import jwt
 from cryptography.fernet import Fernet
 
 from app.config import settings
@@ -20,23 +18,14 @@ def hash_password(password: str) -> str:
 
 
 def check_password(password: str, password_hash: str) -> bool:
-    return bcrypt.checkpw(password.encode(), password_hash.encode())
+    return len(password.encode()) <= 72 and bcrypt.checkpw(password.encode(), password_hash.encode())
 
 
-# --- Login tokens (JWT) ------------------------------------------------------
+# --- Opaque, individually revocable login tokens ------------------------------
 
 
-def create_token(user_id: str) -> str:
-    expires = datetime.now(timezone.utc) + timedelta(hours=settings.TOKEN_EXPIRE_HOURS)
-    return jwt.encode({"sub": user_id, "exp": expires}, settings.SECRET_KEY, algorithm="HS256")
-
-
-def read_token(token: str) -> str | None:
-    """Returns the user id, or None if the token is invalid or expired."""
-    try:
-        return jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])["sub"]
-    except jwt.PyJWTError:
-        return None
+def create_token() -> str:
+    return 'session_' + secrets.token_urlsafe(32)
 
 
 # --- API keys ----------------------------------------------------------------

@@ -1,103 +1,158 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { api } from '../api';
+import { api, ApiError, setToken } from '../api';
 import { useAuth } from '../auth';
 import { ChatIcon, FailMark, PassMark, ShieldIcon, ToolIcon } from '../components/icons';
-import { ErrorText } from '../components/ui';
+import { ErrorText, useLoad } from '../components/ui';
+
+const headings = {
+  login: 'Welcome back', signup: 'Create your account', factor: 'Verify your sign-in',
+  forgot: 'Recover your account', reset: 'Choose a new password', callback: 'Checking single sign-on',
+};
+type Mode = keyof typeof headings;
+
+export function openSso(start: {state: string; url: string}, linking = false) {
+  sessionStorage.setItem('aegentix_sso', JSON.stringify({state: start.state, linking}));
+  window.location.assign(start.url);
+}
 
 export default function Login() {
   const { user, signIn } = useAuth();
-  const [destination, setDestination] = useState('/');
   const [params] = useSearchParams();
-  const [mode, setMode] = useState<'login' | 'signup'>(params.get('mode') === 'signup' ? 'signup' : 'login');
+  const [resetToken, setResetToken] = useState(() => new URLSearchParams(location.hash.slice(1)).get('reset') ?? '');
+  const [mode, setMode] = useState<Mode>(() => resetToken ? 'reset' : params.has('state') ? 'callback' :
+    params.get('mode') === 'signup' ? 'signup' : 'login');
+  const options = useLoad(api.options, []);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const [challenge, setChallenge] = useState('');
+  const [destination, setDestination] = useState('/');
+  const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const handled = useRef(false);
 
-  if (user) return <Navigate to={destination} replace />;
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError('');
-    try {
-      if (mode === 'login') {
-        const session = await api.login(email, password);
-        signIn(session.token, session.user);
+  useEffect(() => {
+    if (handled.current || (!resetToken && mode !== 'callback')) return;
+    handled.current = true;
+    window.history.replaceState(window.history.state, '', '/login');
+    if (mode !== 'callback') return;
+    const saved = sessionStorage.getItem('aegentix_sso');
+    sessionStorage.removeItem('aegentix_sso');
+    async function finish() {
+      const state = params.get('state');
+      const authorization = params.get('code');
+      const attempt = JSON.parse(saved ?? 'null');
+      if (!authorization || !state || state !== attempt?.state) throw new Error('Sign-in was cancelled or expired. Start again.');
+      if (attempt.linking) {
+        if (!user) throw new Error('Please sign in again to connect your identity.');
+        await api.finishLink(state, authorization);
+        setDestination('/security');
+        setMode('login');
         return;
       }
-      // New accounts get the demo agent, so there is something to test straight away.
-      const session = await api.signup(name, email, password);
-      // Finish onboarding before switching route trees so the redirect cannot race the demo request.
-      const demo = await api.createDemoAgent(session.token).catch(() => null);
-      setDestination(demo ? '/agents/' + demo.id : '/');
-      signIn(session.token, session.user);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
+      const result = await api.finishSso(state, authorization);
+      if ('challenge' in result) {
+        setChallenge(result.challenge);
+        setMode('factor');
+      } else {
+        signIn(result.token, result.user);
+        setMode('login');
+      }
     }
+    finish().catch(err => setError(err.message));
+  }, [mode, params, resetToken, signIn, user]);
+
+  if (user && mode !== 'callback' && mode !== 'reset') return <Navigate to={destination} replace />;
+
+  function change(next: Mode) {
+    setPassword(''); setCode(''); setChallenge(''); setError(''); setNotice(''); setResetToken(''); setMode(next);
+  }
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      if (mode === 'forgot') {
+        setNotice((await api.requestReset(email)).message);
+      } else if (mode === 'reset') {
+        await api.reset(email, password, code.trim(), resetToken);
+        if (user) { setToken(null); window.location.replace('/login'); return; }
+        change('login');
+        setNotice('Password updated. Sign in again and create fresh recovery codes in Security.');
+      } else if (mode === 'signup') {
+        const session = await api.signup(name, email, password);
+        const demo = await api.createDemoAgent(session.token).catch(() => null);
+        setDestination(demo ? '/agents/' + demo.id : '/');
+        signIn(session.token, session.user);
+      } else if (mode === 'login' || mode === 'factor') {
+        const session = challenge ? await api.ssoFactor(challenge, code.trim()) : await api.login(email, password, code.trim());
+        signIn(session.token, session.user);
+      }
+    } catch (err: any) {
+      if (mode === 'login' && err instanceof ApiError && err.status === 403) setMode('factor');
+      else setError(err.message + (err.retryAfter ? ' Retry in ' + Math.ceil(err.retryAfter / 60) + ' min.' : ''));
+    } finally { setBusy(false); }
   }
 
+  async function sso() {
+    setBusy(true); setError('');
+    try { openSso(await api.startSso()); }
+    catch (err: any) { setError(err.message); setBusy(false); }
+  }
+
+  const descriptions = {
+    login: 'Sign in to see how your agents are doing.',
+    signup: 'Free to start. A demo agent is ready the moment you sign up.',
+    factor: 'Enter a fresh six-digit authenticator code or one of your recovery codes.',
+    forgot: 'Request a password reset link or use a saved recovery code.',
+    reset: 'This signs out all sessions, revokes API keys and unlinks single sign-on. Save new recovery codes after signing in.',
+    callback: error ? '' : 'Please wait while we confirm your identity.',
+  };
+  const labels = {login: 'Sign in', signup: 'Create account', forgot: 'Send reset link', reset: 'Reset password',
+    callback: '', factor: 'Verify and sign in'};
   return (
     <div className="auth-page">
       <main className="auth-main">
-        <Link to="/" className="brand">
-          <img src="/logo.png" alt="" /> <span>Aegentix</span>
-        </Link>
-
+        <Link to="/" className="brand"><img src="/logo.png" alt="" /> <span>Aegentix</span></Link>
         <div className="auth-form-wrap">
           <form className="auth-card" onSubmit={submit} key={mode}>
-            <div>
-              <h2>{mode === 'login' ? 'Welcome back' : 'Create your account'}</h2>
-              <p className="muted">
-                {mode === 'login' ? 'Sign in to see how your agents are doing.' : 'Free to start. A demo agent is ready the moment you sign up.'}
-              </p>
-            </div>
-
-            {mode === 'signup' && (
-              <label>
-                Name
-                <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" required autoFocus />
-              </label>
-            )}
-            <label>
-              Email
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-                placeholder="you@company.com"
-                required
-                autoFocus={mode === 'login'}
-              />
-            </label>
-            <label>
-              Password
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                minLength={8}
-                required
-              />
-              {mode === 'signup' && <span className="hint">At least 8 characters.</span>}
-            </label>
-
+            <div><h2>{headings[mode]}</h2><p className="muted">{descriptions[mode]}</p></div>
+            {mode === 'signup' && <label>Name<input value={name} onChange={e => setName(e.target.value)}
+              autoComplete="name" maxLength={255} required autoFocus /></label>}
+            {mode !== 'factor' && mode !== 'callback' && <label>Email
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email"
+                placeholder="you@company.com" required autoFocus={mode !== 'signup'} /></label>}
+            {(mode === 'login' || mode === 'signup' || mode === 'reset') && <label>
+              {mode === 'reset' ? 'New password' : 'Password'}
+              <input type="password" value={password} onChange={e => setPassword(e.target.value)}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'} minLength={8} required />
+              {mode !== 'login' && <span className="hint">At least 8 characters, up to 72 UTF-8 bytes.</span>}
+            </label>}
+            {(mode === 'factor' || mode === 'reset') && <label>
+              {mode === 'factor' ? 'Verification code' : resetToken ? 'Authenticator or recovery code if MFA is on' : 'Recovery code'}
+              <input autoFocus={mode === 'factor'} autoComplete="one-time-code" autoCapitalize="none" spellCheck={false}
+                maxLength={64} value={code} onChange={e => setCode(e.target.value)} required={!resetToken} />
+              {mode === 'reset' && !resetToken && <span className="hint">Using a recovery code here also removes the old authenticator.</span>}
+            </label>}
+            {notice && <p role="status" className="good">{notice}</p>}
             <ErrorText message={error} />
-            <button className="primary wide" disabled={busy}>
-              {busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}
-            </button>
-            <p className="center small muted">
-              {mode === 'login' ? 'New here? ' : 'Already have an account? '}
-              <button type="button" className="link" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>
-                {mode === 'login' ? 'Create an account' : 'Sign in'}
+            {mode !== 'callback' && <button className="primary wide" disabled={busy}>{busy ? 'Please wait…' : labels[mode]}</button>}
+            {mode === 'login' && <>
+              {options.data?.sso && <button type="button" className="secondary wide" disabled={busy} onClick={sso}>Sign in with SSO</button>}
+              <button type="button" className="link" disabled={busy} onClick={() => change(options.data?.email_recovery ? 'forgot' : 'reset')}>Forgot password?</button>
+            </>}
+            {mode === 'forgot' && <button type="button" className="link" disabled={busy} onClick={() => change('reset')}>Use a recovery code</button>}
+            {mode === 'reset' && !resetToken && options.data?.email_recovery &&
+              <button type="button" className="link" disabled={busy} onClick={() => change('forgot')}>Email me a reset link</button>}
+            {(mode !== 'callback' || error) && <p className="center small muted">
+              {mode === 'login' ? 'New here? ' : mode === 'signup' ? 'Already have an account? ' : ''}
+              <button type="button" className="link" disabled={busy} onClick={() => change(mode === 'login' ? 'signup' : 'login')}>
+                {mode === 'login' ? 'Create an account' : user ? 'Back to workspace' : 'Back to sign in'}
               </button>
-            </p>
+            </p>}
           </form>
         </div>
       </main>

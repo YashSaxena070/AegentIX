@@ -2,6 +2,7 @@
 import type {
   Agent, AgentDetail, ApiKey, Comparison, JudgeStats, Result, Rule, Run, RunDetail, TestCase, TestInput, Usage, User,
   Diagnosis, MonitoringReport, Policy, ReportMember, ReportRole, Version, VersionInput,
+  AccessRole, AuditEntry, Organization, OrgDetail, SecurityState, SignInRecord,
 } from './types';
 
 // In development Vite forwards /api to the local backend (see vite.config.ts).
@@ -9,13 +10,13 @@ import type {
 export const API_ORIGIN = (import.meta.env.DEV ? '' : import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
 const BASE = API_ORIGIN + '/api';
 
-const TOKEN_KEY = 'aegentix_token';
+export const TOKEN_KEY = 'aegentix_token';
 export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (token: string | null) =>
   token ? localStorage.setItem(TOKEN_KEY, token) : localStorage.removeItem(TOKEN_KEY);
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public retryAfter = 0) {
     super(message);
   }
 }
@@ -24,19 +25,27 @@ async function request<T>(method: string, path: string, body?: unknown, token = 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(BASE + path, {
-    method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(BASE + path, {
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: method === 'GET' || path === '/auth/logout' ? AbortSignal.timeout(60_000) : undefined,
+    });
+  } catch {
+    throw new ApiError('Could not reach Aegentix. Check your connection and try again.', 0);
+  }
 
-  if (response.status === 401 && token) {
+  if (response.status === 401 && token && token === getToken()) {
     setToken(null);
-    window.location.href = '/login';
+    window.location.replace('/login');
   }
   if (!response.ok) {
     const data = await response.json().catch(() => null);
-    throw new ApiError(errorMessage(data) ?? `Request failed (${response.status})`, response.status);
+    const message = errorMessage(data) ?? 'Request failed (' + response.status + ')';
+    const id = data?.request_id ? ' Reference ' + data.request_id + '.' : '';
+    throw new ApiError(message + id, response.status, Number(response.headers.get('Retry-After')) || 0);
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }
@@ -56,11 +65,44 @@ const post = <T>(path: string, body: unknown = {}) => request<T>('POST', path, b
 const put = <T>(path: string, body: unknown) => request<T>('PUT', path, body);
 const del = (path: string) => request<void>('DELETE', path);
 
-type Session = { token: string; user: User };
+export type Session = { token: string; user: User };
+type Proof = { password: string; code: string };
+type SsoStart = { url: string; state: string };
+type SsoResult = Session | { challenge: string };
+const anonymous = <T>(path: string, body: unknown) => request<T>('POST', '/auth/' + path, body, null);
 
 export const api = {
-  signup: (name: string, email: string, password: string) => post<Session>('/auth/signup', { name, email, password }),
-  login: (email: string, password: string) => post<Session>('/auth/login', { email, password }),
+  signup: (name: string, email: string, password: string) => anonymous<Session>('signup', { name, email, password }),
+  login: (email: string, password: string, code = '') => anonymous<Session>('login', { email, password, code }),
+  options: () => get<{sso: boolean; email_recovery: boolean}>('/auth/options'),
+  logout: () => post<void>('/auth/logout'),
+  security: () => get<SecurityState>('/auth/security'),
+  sessions: () => get<SignInRecord[]>('/auth/sessions'),
+  revokeSession: (id: string) => del('/auth/sessions/' + id),
+  revokeAll: () => del('/auth/sessions'),
+  startMfa: (password: string) => post<{ challenge: string; secret: string; qr: string }>('/auth/mfa/setup', { password }),
+  confirmMfa: (challenge: string, code: string) => post<{codes: string[]}>('/auth/mfa/confirm', { challenge, code }),
+  disableMfa: (proof: Proof) => post<void>('/auth/mfa/disable', proof),
+  renewCodes: (proof: Proof) => post<{codes: string[]}>('/auth/recovery/codes', proof),
+  requestReset: (email: string) => anonymous<{message: string}>('recovery/request', { email }),
+  reset: (email: string, password: string, code: string, token: string) =>
+    anonymous<void>('recovery/reset', {email, password, code, token}),
+  startSso: () => anonymous<SsoStart>('sso/start', {}),
+  finishSso: (state: string, code: string) => anonymous<SsoResult>('sso/finish', {state, code}),
+  ssoFactor: (challenge: string, code: string) => anonymous<Session>('sso/factor', {challenge, code}),
+  linkSso: (proof: Proof) => post<SsoStart>('/auth/sso/link', proof),
+  finishLink: (state: string, code: string) => post<void>('/auth/sso/link/finish', {state, code}),
+  unlinkSso: (proof: Proof) => post<void>('/auth/sso/unlink', proof),
+  audit: () => get<AuditEntry[]>('/auth/audit'),
+  orgs: () => get<Organization[]>('/organizations'),
+  org: (id: string) => get<OrgDetail>('/organizations/' + id),
+  createOrg: (name: string) => post<Organization>('/organizations', {name}),
+  orgHistory: (id: string, offset: number) => get<AuditEntry[]>('/organizations/' + id + '/audit?offset=' + offset),
+  grantOrg: (id: string, member: string, role: AccessRole) =>
+    put<void>('/organizations/' + id + '/members/' + encodeURIComponent(member), {role}),
+  removeOrgMember: (id: string, member: string) => del('/organizations/' + id + '/members/' + member),
+  attachAgent: (id: string, agent: string) => put<void>('/organizations/' + id + '/agents/' + agent, {}),
+  detachAgent: (id: string, agent: string) => del('/organizations/' + id + '/agents/' + agent),
   me: () => get<User>('/auth/me'),
 
   listKeys: () => get<ApiKey[]>('/api-keys'),

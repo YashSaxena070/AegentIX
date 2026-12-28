@@ -150,6 +150,10 @@ results come in.
 
 ## Production notes
 
+See the [production runbook](docs/OPERATIONS.md) for Google SSO, authenticator MFA,
+recovery codes, organization roles, alert delivery, encrypted daily backups, restore drills,
+release checks and rollback. Migration 0006 requires existing browser users to sign in again.
+
 - Set `APP_ENV=production` and a random `SECRET_KEY` (32+ characters); the app refuses to start
   without one.
 - In production, agent URLs that point at private networks are blocked so users can't make the
@@ -179,9 +183,8 @@ results come in.
   - 5 wrong passwords per account every 15 minutes;
   - 5 new accounts per address every hour.
 
-  A wrong email and a wrong password take the same time to answer, so nobody can find out which
-  emails have accounts. The counters live in memory, so they reset on restart and are not shared
-  between several API servers.
+  Both existing and unknown accounts run a password check. The shared database stores
+  keyed rate counters, so all API instances enforce the same limits across restarts.
 - **`SERVER_DAILY_TOKEN_BUDGET`** (default 3,000,000) caps all users together, so many accounts
   can't add up to a big LLM bill.
 - **Agent URLs are checked, then the connection is pinned to the address that was checked.** A DNS
@@ -193,6 +196,6 @@ results come in.
 - **nginx sends a strict Content-Security-Policy** and other security headers.
 - **Docker binds the database and API ports to `127.0.0.1` only.** Browsers reach the API through
   nginx on port 8080.
-- **Login tokens last `TOKEN_EXPIRE_HOURS` (7 days).** Signing out removes the token from the
-  browser, but a copied token keeps working until it expires. Change `SECRET_KEY` to cancel every
-  token at once.
+- **Login sessions last up to `TOKEN_EXPIRE_HOURS` (7 days by default).** Signing out revokes
+  the server record. Security settings let users end individual sessions or sign out everywhere.
+  Keep `SECRET_KEY` stable to preserve access to stored credentials and authenticator secrets.

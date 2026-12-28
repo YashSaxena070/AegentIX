@@ -14,6 +14,7 @@ export default function TestsTab({ agent, onChange }: { agent: AgentDetail; onCh
   const [generating, setGenerating] = useState(false);
   const [gaps, setGaps] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [generated, setGenerated] = useState('');
   const [error, setError] = useState('');
 
   const refresh = () => {
@@ -55,6 +56,7 @@ export default function TestsTab({ agent, onChange }: { agent: AgentDetail; onCh
         </div>
       </div>
       <ErrorText message={error} />
+      {generated && <p role="status" className="hint">{generated}</p>}
 
       {tests.data.length === 0 ? (
         <Empty title="No tests yet">
@@ -125,7 +127,12 @@ export default function TestsTab({ agent, onChange }: { agent: AgentDetail; onCh
           initial={gaps ? missing : Object.keys(CATEGORIES)}
           onClose={() => setGenerating(false)}
           onGenerate={async (count, categories) => {
-            await api.generateTests(agent.id, count, categories);
+            setGenerated('');
+            const saved = await api.generateTests(agent.id, count, categories);
+            if (!saved.length) throw new Error('No usable tests were returned. Try a smaller batch.');
+            setGenerated(saved.length === count
+              ? 'Saved ' + count + (count === 1 ? ' test.' : ' tests.')
+              : 'Saved ' + saved.length + ' of ' + count + ' requested tests. The model returned fewer usable examples.');
             setGenerating(false);
             refresh();
           }}
@@ -209,7 +216,9 @@ function GenerateModal({ initial, onClose, onGenerate }: {
   onClose: () => void;
   onGenerate: (count: number, categories: string[]) => Promise<void>;
 }) {
-  const [count, setCount] = useState(12);
+  const [count, setCount] = useState('5');
+  const requested = Number(count);
+  const valid = Number.isInteger(requested) && requested >= 1 && requested <= 30;
   const [categories, setCategories] = useState<string[]>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -221,7 +230,7 @@ function GenerateModal({ initial, onClose, onGenerate }: {
     setBusy(true);
     setError('');
     try {
-      await onGenerate(count, categories);
+      await onGenerate(requested, categories);
     } catch (e: any) {
       setError(e.message);
       setBusy(false);
@@ -233,14 +242,15 @@ function GenerateModal({ initial, onClose, onGenerate }: {
       <div className="stack">
         <label>
           How many tests?
-          <input type="number" min={1} max={30} value={count} onChange={(e) => setCount(Number(e.target.value))} />
+          <input type="number" min={1} max={30} disabled={busy} value={count} onChange={(e) => setCount(e.target.value)} />
+          {!valid && <span className="hint">Enter a whole number from 1 to 30.</span>}
         </label>
         <div>
           <h4>Kinds of tests</h4>
           <div className="checkbox-grid">
             {Object.entries(CATEGORIES).map(([value, label]) => (
               <label className="checkbox" key={value}>
-                <input type="checkbox" checked={categories.includes(value)} onChange={() => toggle(value)} />
+                <input type="checkbox" disabled={busy} checked={categories.includes(value)} onChange={() => toggle(value)} />
                 {label}
               </label>
             ))}
@@ -248,8 +258,8 @@ function GenerateModal({ initial, onClose, onGenerate }: {
         </div>
         <ErrorText message={error} />
         <div>
-          <button className="primary" onClick={generate} disabled={busy || categories.length === 0}>
-            {busy ? 'Writing tests… (10–30s)' : `Generate ${count} tests`}
+          <button className="primary" onClick={generate} disabled={busy || !valid || categories.length === 0}>
+            {busy ? 'Writing tests…' : valid ? 'Generate ' + requested + (requested === 1 ? ' test' : ' tests') : 'Generate tests'}
           </button>
         </div>
       </div>

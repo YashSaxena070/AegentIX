@@ -60,6 +60,8 @@ class MonitorOut(BaseModel):
 @router.post('', response_model=EventOut, status_code=201)
 def ingest(agent_id: str, body: EventIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     agent = get_own_agent(db, user, agent_id)
+    # Serialize the idempotency check and hourly count for this agent across API instances.
+    db.refresh(agent, with_for_update=True)
     version = db.get(AgentVersion, body.version_id)
     if not version or version.agent_id != agent_id:
         raise HTTPException(404, 'Version not found')

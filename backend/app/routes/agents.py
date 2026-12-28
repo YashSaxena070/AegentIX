@@ -2,12 +2,13 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.audit import agent_audit
 from app.config import settings
 from app.connectors import AgentError, check_url
 from app.demo_agent import DEMO_NAME, create_demo_agent
 from app.db import get_db
-from app.deps import current_user, get_own_agent, report_access
-from app.models import Agent, AgentVersion, ReportMember, Result, Run, TestCase, User
+from app.deps import current_user, get_own_agent, report_access, report_roles
+from app.models import Agent, AgentVersion, Result, Run, TestCase, User
 from app.schemas import (
     AgentCreate, AgentDetail, AgentIn, AgentOut, JudgeStats, MonitoringIn, ReleasePolicy, Rule, VersionIn, VersionOut,
 )
@@ -89,8 +90,7 @@ def add_version(db: Session, agent: Agent, body: VersionIn) -> AgentVersion:
 
 @router.get("", response_model=list[AgentOut])
 def list_agents(user: User = Depends(current_user), db: Session = Depends(get_db)):
-    roles = dict(db.query(ReportMember.agent_id, ReportMember.role).filter_by(user_id=user.id)
-                 .filter(ReportMember.role.in_(('viewer', 'reviewer'))).all())
+    roles = report_roles(db, user)
     agents = db.query(Agent).filter((Agent.owner_id == user.id) | Agent.id.in_(roles.keys())).order_by(Agent.created_at.desc()).all()
     return agents_out(db, agents, roles)
 
@@ -131,6 +131,7 @@ def get_agent(agent_id: str, user: User = Depends(current_user), db: Session = D
 def set_policy(agent_id: str, body: ReleasePolicy, user: User = Depends(current_user), db: Session = Depends(get_db)):
     agent = get_own_agent(db, user, agent_id)
     agent.release_policy = body.model_dump()
+    agent_audit(db, user.id, 'policy.updated', agent.id)
     db.commit()
     return get_agent(agent.id, user, db)
 
@@ -140,6 +141,7 @@ def update_agent(agent_id: str, body: AgentIn, user: User = Depends(current_user
     agent = get_own_agent(db, user, agent_id)
     agent.name = body.name
     agent.description = body.description
+    agent_audit(db, user.id, 'agent.updated', agent.id)
     db.commit()
     return get_agent(agent.id, user, db)
 
@@ -147,6 +149,7 @@ def update_agent(agent_id: str, body: AgentIn, user: User = Depends(current_user
 @router.delete("/{agent_id}", status_code=204)
 def delete_agent(agent_id: str, user: User = Depends(current_user), db: Session = Depends(get_db)):
     db.delete(get_own_agent(db, user, agent_id))
+    agent_audit(db, user.id, 'agent.deleted', agent_id)
     db.commit()
 
 
@@ -154,6 +157,7 @@ def delete_agent(agent_id: str, user: User = Depends(current_user), db: Session 
 def create_version(agent_id: str, body: VersionIn, user: User = Depends(current_user), db: Session = Depends(get_db)):
     agent = get_own_agent(db, user, agent_id)
     version = add_version(db, agent, body)
+    agent_audit(db, user.id, 'version.created', agent.id)
     db.commit()
     return version_out(version)
 
@@ -168,6 +172,7 @@ def set_rules(agent_id: str, body: list[Rule], user: User = Depends(current_user
     if len(body) > MAX_RULES:
         raise HTTPException(422, f"An agent can have at most {MAX_RULES} rules")
     agent.rules = [rule.model_dump() for rule in body]
+    agent_audit(db, user.id, 'rules.updated', agent.id)
     db.commit()
     return get_agent(agent.id, user, db)
 
@@ -187,6 +192,7 @@ def set_monitoring(agent_id: str, body: MonitoringIn, user: User = Depends(curre
     if body.schedule_hour != agent.schedule_hour:
         agent.last_scheduled_on = ""  # a new hour may run today
     agent.schedule_hour = body.schedule_hour
+    agent_audit(db, user.id, 'monitoring.updated', agent.id)
     agent.alert_webhook_url = url
     db.commit()
     return get_agent(agent.id, user, db)

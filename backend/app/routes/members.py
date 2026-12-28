@@ -7,9 +7,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.audit import audit
 from app.db import get_db
 from app.deps import current_user, get_own_agent
-from app.models import ReportMember, User
+from app.models import OrgAgent, ReportMember, User
 from app.schemas import Out
 
 router = APIRouter(prefix='/agents/{agent_id}/members', tags=['Report access'])
@@ -47,6 +48,8 @@ def grant(agent_id: str, account_id: UUID, body: Grant, user: User = Depends(cur
         member = ReportMember(agent_id=agent.id, user_id=target.id)
         db.add(member)
     member.role = body.role
+    link = db.get(OrgAgent, agent.id)
+    audit(db, user.id, 'report.granted', target.id, org_id=link.org_id if link else None, role=body.role)
     db.commit()
     return Member(user_id=target.id, name=target.name, role=member.role, created_at=member.created_at)
 
@@ -59,4 +62,6 @@ def revoke(agent_id: str, account_id: UUID, user: User = Depends(current_user), 
     if not member:
         raise HTTPException(404, 'Member not found')
     db.delete(member)
+    link = db.get(OrgAgent, agent.id)
+    audit(db, user.id, 'report.revoked', member.user_id, org_id=link.org_id if link else None, role=member.role)
     db.commit()

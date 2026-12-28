@@ -21,8 +21,8 @@ class Out(BaseModel):
     @classmethod
     def normalize_utc(cls, value):
         # SQLite drops the timezone from UTC timestamps when reading them back.
-        if isinstance(value, datetime) and value.tzinfo is None:
-            return value.replace(tzinfo=timezone.utc)
+        if isinstance(value, datetime):
+            return value.astimezone(timezone.utc) if value.tzinfo else value.replace(tzinfo=timezone.utc)
         return value
 
 
@@ -34,10 +34,18 @@ class SignupIn(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=200)
 
+    @field_validator('password')
+    @classmethod
+    def bcrypt_length(cls, password):
+        if len(password.encode()) > 72:
+            raise ValueError('Choose a password of at most 72 UTF-8 bytes.')
+        return password
+
 
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(max_length=200)
+    code: str = Field(default='', max_length=64)
 
 
 class UserOut(Out):
@@ -368,6 +376,8 @@ class UsageAgent(BaseModel):
 
 
 class UsageOut(BaseModel):
+    provider_retry_after: int
+    alert_percent: int
     today_tokens: int
     daily_budget: int  # 0 = no limit
     today_calls: int

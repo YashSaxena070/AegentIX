@@ -14,17 +14,17 @@ check_can_write_tests), so a script stuck in a loop cannot run up a bill.
 import asyncio
 import hashlib
 import json
-import time
-from collections import deque
+import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app import limits, operations
 from app.config import settings
 from app.db import SessionLocal
-from app.models import Agent, LlmCache, LlmUsage, Run, now
+from app.models import Agent, LlmCache, LlmUsage, ProviderCooldown, Run, now
 
 PURPOSES = {
     "simulated_user": "Simulated user",
@@ -71,6 +71,32 @@ def record(meter: Meter, prompt_tokens: int, completion_tokens: int, cached: boo
             prompt_tokens=prompt_tokens, completion_tokens=completion_tokens, cached=cached,
         ))
         db.commit()
+    if not cached:
+        try:
+            with SessionLocal.begin() as db:
+                check_spending(db, meter.user_id)
+        except Exception as exc:
+            # A paid response remains billed and usable during an alerting outage.
+            operations.report_exception('spending.check', exc)
+
+
+def check_spending(db: Session, user_id: str) -> None:
+    today = start_of_today()
+    day = today.date().isoformat()
+    percent = settings.LLM_ALERT_PERCENT
+    if settings.DAILY_TOKEN_BUDGET and tokens_today(db, user_id) * 100 >= settings.DAILY_TOKEN_BUDGET * percent:
+        operations.queue_alert(db, f'user:{day}:{user_id}',
+                               f'Aegentix user {user_id} reached {percent}% of the daily token budget on {day} UTC.')
+    if not settings.SERVER_DAILY_TOKEN_BUDGET and not settings.LLM_DAILY_SPEND_ALERT_USD:
+        return
+    inputs, outputs = db.query(func.sum(LlmUsage.prompt_tokens), func.sum(LlmUsage.completion_tokens)).filter(
+        LlmUsage.cached.is_(False), LlmUsage.created_at >= today).one()
+    tokens = (inputs or 0) + (outputs or 0)
+    if settings.SERVER_DAILY_TOKEN_BUDGET and tokens * 100 >= settings.SERVER_DAILY_TOKEN_BUDGET * percent:
+        operations.queue_alert(db, f'server:{day}', f'Aegentix reached {percent}% of the server token budget on {day} UTC.')
+    spend = cost(inputs or 0, outputs or 0)
+    if settings.LLM_DAILY_SPEND_ALERT_USD and spend >= settings.LLM_DAILY_SPEND_ALERT_USD:
+        operations.queue_alert(db, f'spend:{day}', f'Aegentix estimated model spend reached ${spend:.2f} on {day} UTC.')
 
 
 def tokens_today(db: Session, user_id: str | None) -> int:
@@ -121,7 +147,7 @@ def check_can_start_run(db: Session, user_id: str) -> None:
     runs = db.query(func.count(Run.id)).join(Agent, Agent.id == Run.agent_id).filter(
         Agent.owner_id == user_id, Run.created_at >= an_hour_ago
     ).scalar()
-    if runs >= settings.RUNS_PER_HOUR:
+    if runs >= settings.RUNS_PER_HOUR or limits.reserve(db, 'runs:' + user_id, (settings.RUNS_PER_HOUR, 3600)):
         raise LimitReached(f"You started {runs} runs in the last hour (limit {settings.RUNS_PER_HOUR}). Try again later.")
 
 
@@ -132,7 +158,7 @@ def check_can_write_tests(db: Session, user_id: str) -> None:
         LlmUsage.user_id == user_id, LlmUsage.created_at >= an_hour_ago,
         LlmUsage.purpose.in_(["test_generation", "test_import"]),
     ).scalar()
-    if writes >= settings.TEST_WRITES_PER_HOUR:
+    if writes >= settings.TEST_WRITES_PER_HOUR or limits.reserve(db, 'writes:' + user_id, (settings.TEST_WRITES_PER_HOUR, 3600)):
         raise LimitReached(
             f"Tests were written {writes} times in the last hour (limit {settings.TEST_WRITES_PER_HOUR}). Try again later."
         )
@@ -180,22 +206,31 @@ def _aware(moment: datetime) -> datetime:
 
 # --- Requests per minute -----------------------------------------------------
 
-# shortcut: counted per process. With several API processes, each gets this many.
-_recent_requests: deque[float] = deque()
-_throttle_lock = asyncio.Lock()
+def provider_key() -> str:
+    return limits.bucket('provider:' + settings.LLM_BASE_URL.rstrip('/') + '/' + settings.LLM_MODEL)
 
 
-async def wait_for_request_slot() -> None:
-    """Waits until sending one more request stays under LLM_REQUESTS_PER_MINUTE."""
-    limit = settings.LLM_REQUESTS_PER_MINUTE
-    if not limit:
-        return
-    async with _throttle_lock:
-        while True:
-            cutoff = time.monotonic() - 60
-            while _recent_requests and _recent_requests[0] < cutoff:
-                _recent_requests.popleft()
-            if len(_recent_requests) < limit:
-                _recent_requests.append(time.monotonic())
-                return
-            await asyncio.sleep(_recent_requests[0] - cutoff + 0.05)
+def set_cooldown(seconds: float) -> None:
+    until = now() + timedelta(seconds=min(seconds, 7 * 86400))
+    with SessionLocal.begin() as db:
+        insert = limits.insert_for(db, ProviderCooldown).values(key=provider_key(), until=until)
+        db.execute(insert.on_conflict_do_update(index_elements=['key'], set_={'until': until},
+                                               where=ProviderCooldown.until < until))
+
+
+def cooldown_seconds(db: Session) -> float:
+    row = db.get(ProviderCooldown, provider_key())
+    return max(0.0, (_aware(row.until) - now()).total_seconds()) if row else 0.0
+
+
+async def wait_for_request_slot() -> int:
+    """Reserve each network attempt across all workers. Return an active provider pause immediately."""
+    while True:
+        with SessionLocal.begin() as db:
+            remaining = cooldown_seconds(db)
+            if remaining:
+                return math.ceil(remaining)
+            wait = limits.reserve(db, 'llm:requests', (settings.LLM_REQUESTS_PER_MINUTE, 60))
+        if not wait:
+            return 0
+        await asyncio.sleep(wait + 0.01)

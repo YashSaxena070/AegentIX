@@ -69,7 +69,7 @@ def describe_agent(agent: Agent, version: AgentVersion | None) -> str:
 async def generate_tests(
     agent: Agent, version: AgentVersion | None, count: int, categories: list[str], meter: Meter
 ) -> list[dict]:
-    categories = [c for c in categories if c in CATEGORIES] or list(CATEGORIES)
+    categories = list(dict.fromkeys(c for c in categories if c in CATEGORIES)) or list(CATEGORIES)
     category_text = "\n".join(f"- {c}: {CATEGORIES[c]}" for c in categories)
     prompt = (
         f"{describe_agent(agent, version)}\n\n"
@@ -81,17 +81,36 @@ async def generate_tests(
     data = await llm.ask_json(SYSTEM, prompt, temperature=0.7, meter=meter)
 
     tests = []
-    for item in data.get("tests", []):
-        if not isinstance(item, dict) or not item.get("user_message") or not item.get("expected_behavior"):
+    seen = set()
+    items = data.get("tests")
+    for item in items if isinstance(items, list) else []:
+        if not isinstance(item, dict):
             continue
+        message = item.get("user_message")
+        expected = item.get("expected_behavior")
+        if not all(isinstance(s, str) and 0 < len(s.strip()) <= 4000 for s in (message, expected)):
+            continue
+        category = item.get("category")
+        if category not in categories:
+            if len(categories) != len(CATEGORIES):
+                continue
+            category = "normal"
+        key = (" ".join(message.casefold().split()), " ".join(expected.casefold().split()))
+        if key in seen:
+            continue
+        seen.add(key)
         tests.append({
-            "title": str(item.get("title") or "Untitled test")[:255],
-            "category": item.get("category") if item.get("category") in CATEGORIES else "normal",
+            "title": str(item.get("title") or "").strip()[:255] or "Untitled test",
+            "category": category,
             "severity": item.get("severity") if item.get("severity") in SEVERITIES else "medium",
-            "user_message": str(item["user_message"]),
-            "expected_behavior": str(item["expected_behavior"]),
+            "user_message": message.strip(),
+            "expected_behavior": expected.strip(),
         })
-    return tests[:count]
+        if len(tests) == count:
+            break
+    if not tests:
+        raise llm.LLMError("The model returned no usable tests for your selection. Try a smaller batch or change the categories.")
+    return tests
 
 
 # --- Import a real conversation ----------------------------------------------

@@ -11,6 +11,7 @@ from app.db import get_db
 from app.deps import current_user, get_own_agent, get_own_run, report_access, report_run
 from app.models import AgentVersion, Result, ReviewEvent, Run, User, now
 from app.policy import release
+from app.audit import agent_audit
 from app.config import settings
 from app.schemas import CompareOut, CompareRow, GateOut, ResultOut, ReviewIn, RunDetail, RunIn, RunOut
 
@@ -56,6 +57,7 @@ def start_run(agent_id: str, body: RunIn, user: User = Depends(current_user), db
     except usage.LimitReached as e:
         raise HTTPException(429, str(e))
 
+    agent_audit(db, user.id, 'run.started', agent.id)
     return run_out(runner.start_run(db, version, use_cache=not body.fresh, repeats=body.repeats, test_ids=body.test_ids))
 
 
@@ -145,6 +147,7 @@ def cancel_run(run_id: str, user: User = Depends(current_user), db: Session = De
     if run.status not in ('queued', 'running'):
         raise HTTPException(409, 'Run has already finished.')
     run.status = 'cancelled'
+    agent_audit(db, user.id, 'run.cancelled', run.agent_id)
     run.finished_at = now()
     db.commit()
     return run_out(run)
@@ -194,6 +197,8 @@ async def diagnose(result_id: str, user: User = Depends(current_user), db: Sessi
         return answer
     except usage.LimitReached as exc:
         raise HTTPException(429, str(exc))
+    except llm.ProviderLimited as exc:
+        raise HTTPException(429, str(exc), headers={'Retry-After': str(exc.retry_after)}) from exc
     except (llm.LLMError, ValidationError):
         raise HTTPException(502, 'Analysis was unavailable. Your verdict has not changed.')
 
@@ -218,6 +223,7 @@ def review_result(result_id: str, body: ReviewIn, user: User = Depends(current_u
     result.human_verdict = body.verdict
     result.human_note = body.note.strip() if body.verdict else ""
     result.reviewed_at = now() if body.verdict else None
+    agent_audit(db, user.id, 'result.reviewed', run.agent_id, role=role)
     runner.update_counts(run, {r.test_id: r.definition.severity for r in run.results})
     db.commit()
     return result_out(result)

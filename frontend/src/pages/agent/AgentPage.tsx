@@ -38,9 +38,9 @@ export default function AgentPage() {
   // While a run is in progress, refresh every few seconds to show progress.
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(runs.reload, 3000);
+    const timer = setInterval(runs.poll, 3000);
     return () => clearInterval(timer);
-  }, [running, runs.reload]);
+  }, [running, runs.poll]);
 
   async function startRun(versionId?: string, fresh = false, repeats = 1, ids?: string[]) {
     setRunError('');

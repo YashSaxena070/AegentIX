@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app import testgen, usage
+from app import operations, testgen, usage
 from app.db import get_db
 from app.deps import current_user, get_own_agent
-from app.llm import LLMError
+from app.llm import LLMError, ProviderLimited
 from app.privacy import mask
 from app.models import TestCase, User
 from app.schemas import GenerateIn, ImportIn, TestIn, TestOut
@@ -42,13 +42,17 @@ async def generate_tests(agent_id: str, body: GenerateIn, user: User = Depends(c
     try:
         usage.check_can_write_tests(db, user.id)
         meter = Meter(user.id, "test_generation", agent.id, use_cache=False)
+        db.commit()  # Release the connection while waiting for the model or a cooldown.
         drafts = await testgen.generate_tests(agent, latest_version, body.count, body.categories, meter)
+    except ProviderLimited as e:
+        raise HTTPException(429, str(e), headers={"Retry-After": str(e.retry_after)}) from e
     except usage.LimitReached as e:
         raise HTTPException(429, str(e))
     except LLMError as e:
         raise HTTPException(503, str(e))
     except Exception as e:
-        raise HTTPException(502, f"Test generation failed: {e}")
+        operations.report_exception('tests.generate', e)
+        raise HTTPException(502, "Could not generate tests. Try again later.") from e
 
     tests = [TestCase(agent_id=agent.id, source="generated", **draft) for draft in drafts]
     db.add_all(tests)
@@ -65,7 +69,10 @@ async def import_conversation(agent_id: str, body: ImportIn, user: User = Depend
         raise HTTPException(422, 'Start each message with who said it, like "User: ..." and "Agent: ...".')
     try:
         usage.check_can_write_tests(db, user.id)
+        db.commit()
         draft = await testgen.draft_test_from_conversation(agent, steps, mask(body.problem), Meter(user.id, "test_import", agent.id))
+    except ProviderLimited as e:
+        raise HTTPException(429, str(e), headers={"Retry-After": str(e.retry_after)}) from e
     except usage.LimitReached as e:
         raise HTTPException(429, str(e))
     except LLMError as e:

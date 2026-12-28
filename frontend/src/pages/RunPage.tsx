@@ -16,7 +16,7 @@ const FILTER_LABEL = { all: 'All', fail: 'Failed', pass: 'Passed', error: 'Could
 
 export default function RunPage() {
   const { runId = '' } = useParams();
-  const { data: run, error, reload } = useLoad(() => api.getRun(runId), [runId]);
+  const { data: run, error, reload, poll } = useLoad(() => api.getRun(runId), [runId]);
   const [filter, setFilter] = useState<Filter>('all');
   const [open, setOpen] = useState<string | null>(null);
   const [actionError, setActionError] = useState('');
@@ -24,11 +24,11 @@ export default function RunPage() {
   // While the run is going, fetch it again every 2 seconds so the strip fills in.
   useEffect(() => {
     if (!run || !isActive(run)) return;
-    const timer = setInterval(reload, 2000);
+    const timer = setInterval(poll, 2000);
     return () => clearInterval(timer);
-  }, [run, reload]);
+  }, [run, poll]);
 
-  if (error) return <ErrorText message={error} />;
+  if (error && !run) return <><ErrorText message={error} /><button className="secondary" onClick={reload}>Try again</button></>;
   if (!run) return <Loading />;
 
   const results = run.results.filter((r) => filter === 'all' || r.verdict === filter);
@@ -59,6 +59,7 @@ export default function RunPage() {
         </div>
       </div>
       <ErrorText message={actionError} />
+      {error && <ErrorText message="Couldn’t refresh the report. Showing the last update." />}
       {run.manifest.scripted && <p className="hint">Offline ShopBot demo · Scripted checks evaluate the original examples. Edited or new tests need a model.</p>}
 
       {run.status === 'failed' && <ErrorText message={run.error} />}

@@ -1,6 +1,6 @@
 """All settings come from environment variables (or backend/.env)."""
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "dev-only-secret-change-me-before-deploying"
@@ -12,9 +12,19 @@ class Settings(BaseSettings):
     APP_ENV: str = "development"  # "development" or "production"
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgrespassword@localhost:5432/aegentix"
 
-    # Used to sign login tokens and encrypt stored agent credentials.
+    # Protects stored credentials, MFA setup and shared rate-limit identifiers.
     SECRET_KEY: str = DEV_SECRET
-    TOKEN_EXPIRE_HOURS: int = 24 * 7
+    TOKEN_EXPIRE_HOURS: int = Field(default=24 * 7, ge=1)
+    RECOVERY_FROM: str = ""
+    RESEND_API_KEY: str = ""
+    OIDC_ISSUER: str = "https://accounts.google.com"
+    OIDC_CLIENT_ID: str = ""
+    OIDC_CLIENT_SECRET: str = ""
+    OPS_WEBHOOK_URL: str = ""
+    OPS_ALERT_EMAIL: str = ""
+    RENDER: bool = False
+    RENDER_GIT_COMMIT: str = ""
+    TRUSTED_PROXY_CIDRS: str = "127.0.0.1/32,::1/128"
 
     # Comma-separated list of frontend origins allowed to call the API.
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
@@ -48,6 +58,8 @@ class Settings(BaseSettings):
     # Optional, to show costs in dollars: your model's price per million tokens.
     LLM_PRICE_INPUT_PER_M: float = 0
     LLM_PRICE_OUTPUT_PER_M: float = 0
+    LLM_ALERT_PERCENT: int = Field(default=80, ge=1, le=100)
+    LLM_DAILY_SPEND_ALERT_USD: float = Field(default=0.0, ge=0, allow_inf_nan=False)
 
     # Allow agent URLs on private networks (localhost, 10.x, ...)? Blocking them stops
     # users from making the server call internal systems. Default: allowed in
@@ -57,6 +69,20 @@ class Settings(BaseSettings):
     @property
     def is_production(self) -> bool:
         return self.APP_ENV == "production"
+
+    @property
+    def recovery_mail_enabled(self) -> bool:
+        return bool(self.RESEND_API_KEY and self.RECOVERY_FROM and
+                    (not self.is_production or self.APP_URL.startswith("https://")))
+
+    @property
+    def alert_mail_enabled(self) -> bool:
+        return bool(self.RESEND_API_KEY and self.RECOVERY_FROM and self.OPS_ALERT_EMAIL)
+
+    @property
+    def sso_enabled(self) -> bool:
+        return bool(self.OIDC_ISSUER.startswith("https://") and self.OIDC_CLIENT_ID and self.OIDC_CLIENT_SECRET
+                    and (not self.is_production or self.APP_URL.startswith("https://")))
 
     @field_validator("DATABASE_URL")
     @classmethod

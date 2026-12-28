@@ -1,5 +1,6 @@
 """The token monitor: where Aegentix's own LLM tokens go, and how close you are to the limits."""
 
+import math
 from collections import defaultdict
 from datetime import timedelta
 
@@ -62,6 +63,8 @@ def get_usage(days: int = Query(14, ge=1, le=90), user: User = Depends(current_u
     ).scalar()
 
     return UsageOut(
+        provider_retry_after=math.ceil(usage.cooldown_seconds(db)),
+        alert_percent=settings.LLM_ALERT_PERCENT,
         today_tokens=usage.tokens_today(db, user.id),
         daily_budget=settings.DAILY_TOKEN_BUDGET,
         today_calls=today_calls,

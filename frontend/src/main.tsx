@@ -8,6 +8,7 @@ import '@fontsource-variable/geist-mono';
 import './styles.css';
 import './alpine.css';
 import './workspace.css';
+import './account.css';
 
 document.documentElement.dataset.scene = localStorage.getItem('aegentix_scene') === 'night' ? 'night' : 'day';
 

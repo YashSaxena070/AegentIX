@@ -10,8 +10,8 @@ export default function MonitorTab({agent,onChange}: {agent:AgentDetail;onChange
   const [days,setDays] = useState(7);
   const [selected,setSelected] = useState<Observation | null>(null);
   const [showSetup,setShowSetup] = useState(false);
-  const {data,error,reload} = useLoad(() => api.observations(agent.id,environment,days,version),[agent.id,environment,days,version]);
-  useEffect(() => {const timer = setInterval(reload,30000);return () => clearInterval(timer);},[reload]);
+  const {data,error,reload,poll} = useLoad(() => api.observations(agent.id,environment,days,version),[agent.id,environment,days,version]);
+  useEffect(() => {const timer = setInterval(poll,30000);return () => clearInterval(timer);},[poll]);
   const endpoint = (API_ORIGIN || window.location.origin) + '/api/agents/' + agent.id + '/observations';
   const sample = {event_id:'sample-001',version_id:version || agent.latest_version?.id,environment,outcome:'failed',latency_ms:850,tokens:420,message:'Where is my order?',issue:'No status returned'};
   return <div className="stack">

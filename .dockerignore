@@ -9,3 +9,8 @@
 frontend
 examples
 *.pdf
+render.env
+**/*.dump*
+**/*.agekey
+scratch
+.venv

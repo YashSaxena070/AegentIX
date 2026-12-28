@@ -40,6 +40,18 @@ export interface Version {
 }
 
 export type ReportRole = 'viewer' | 'reviewer';
+export type AccessRole = ReportRole | 'admin';
+export interface Organization { id: string; name: string; role: 'owner' | AccessRole }
+export interface OrgDetail { members: Organization[]; agents: {id: string; name: string}[] }
+export interface SecurityState {
+  mfa: boolean; codes_left: number; sso: boolean; sso_linked: boolean; email_recovery: boolean;
+}
+export interface SignInRecord {
+  id: string; method: string; created_at: string; expires_at: string; current: boolean;
+}
+export interface AuditEntry {
+  id: string; actor_id: string; action: string; target_id: string | null; role: string | null; created_at: string;
+}
 export interface ReportMember {user_id: string; name: string; role: ReportRole; created_at: string}
 
 export interface Agent {
@@ -239,6 +251,8 @@ export interface UsageDay {
 }
 
 export interface Usage {
+  provider_retry_after: number;
+  alert_percent: number;
   today_tokens: number;
   daily_budget: number; // 0 = no limit
   today_calls: number;

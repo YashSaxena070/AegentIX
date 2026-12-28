@@ -1,0 +1,22 @@
+.account-options { display: grid; gap: 20px; }
+.account-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.account-row > div:first-child { min-width: 0; flex: 1 1 270px; overflow-wrap: anywhere; }
+.account-row p { margin-top: 4px; }
+.account-row + .account-row { border-top: 1px solid var(--border); padding-top: 18px; }
+.account-form { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.account-form label { flex: 1 1 150px; min-width: 0; }
+.account-form label:first-child { flex: 3 1 260px; }
+.account-form button { min-height: 42px; }
+.security-proof label { max-width: 390px; }
+.private-codes code { overflow-wrap: anywhere; user-select: all; }
+.code-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.activity-name::first-letter { text-transform: uppercase; }
+@media (max-width: 900px) {
+  .side-nav { justify-content: safe center; min-width: 0; }
+  .side-nav a { flex-shrink: 0; }
+}
+@media (max-width: 520px) {
+  .account-form > label, .account-form > button { flex-basis: 100%; }
+  .side-nav a { padding-inline: 7px; }
+}
+@media print { .private-codes, .security-proof { display: none; } }

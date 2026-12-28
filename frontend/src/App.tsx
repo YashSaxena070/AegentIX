@@ -12,6 +12,8 @@ import Login from './pages/Login';
 import NewAgent from './pages/NewAgent';
 import RunPage from './pages/RunPage';
 import UsagePage from './pages/Usage';
+import Security from './pages/Security';
+import Organizations from './pages/Organizations';
 
 export default function App() {
   const { user, loading } = useAuth();
@@ -38,6 +40,8 @@ export default function App() {
         <Route path="/runs/:runId" element={<RunPage />} />
         <Route path="/compare" element={<ComparePage />} />
         <Route path="/settings" element={<ApiKeys />} />
+        <Route path="/security" element={<Security />} />
+        <Route path="/organizations" element={<Organizations />} />
         <Route path="/usage" element={<UsagePage />} />
         <Route path="/docs" element={<Docs />} />
         <Route path="*" element={<Navigate to="/" replace />} />

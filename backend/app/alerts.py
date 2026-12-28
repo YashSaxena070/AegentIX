@@ -54,5 +54,5 @@ async def alert_if_needed(run_id: str) -> None:
         response = await post_json(url, {"text": text, "content": text}, {}, timeout=10)
         if response.status_code >= 400:
             log.warning("Alert webhook for run %s returned HTTP %s", run_id, response.status_code)
-    except (AgentError, httpx.HTTPError) as e:
-        log.warning("Could not send alert for run %s: %s", run_id, e)
+    except (AgentError, httpx.HTTPError):
+        log.warning("Could not send alert for run %s", run_id)
