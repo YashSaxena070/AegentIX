@@ -95,7 +95,7 @@ export default function Security() {
         <button className="secondary" onClick={() => select(state.mfa ? 'disable' : 'enable')}>{state.mfa ? 'Remove authenticator' : 'Set up authenticator'}</button></div>
       <div className="account-row"><div><h3>Recovery codes</h3>
         <p className="muted">{state.codes_left ? state.codes_left + ' single-use codes left.' : 'Create a set now in case you lose access.'}
-          {state.email_recovery ? ' Email reset links are also available.' : ' Email recovery is unavailable.'}</p></div>
+          {state.email_recovery_limited ? ' Email reset is in testing. Save your codes now.' : state.email_recovery ? ' Email reset links are also available.' : ' Email recovery is unavailable.'}</p></div>
         <button className="secondary" onClick={() => select('codes')}>{state.codes_left ? 'Replace codes' : 'Generate recovery codes'}</button></div>
       {(state.sso || state.sso_linked) && <div className="account-row"><div><h3>Single sign-on</h3>
         <p className="muted">{state.sso_linked ? 'Your identity is linked.' : state.sso_provider === 'google' ? 'Use a Google account with the same verified email address.' : 'Connect your work identity to sign in with SSO.'}</p></div>

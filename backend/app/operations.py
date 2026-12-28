@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 from sqlalchemy.orm import Session
 
+from app.audit import audit
 from app.config import settings
 from app.db import SessionLocal
 from app.limits import bucket, insert_for
@@ -79,9 +80,10 @@ def prune_expired():
                                   ~OpsEvent.key.startswith('mail-ready:')).delete(synchronize_session=False)
 
 
-def claim_alerts():
+def claim_alerts(activation_key: str = ''):
     with SessionLocal.begin() as db:
         rows = db.query(OpsEvent).filter(OpsEvent.delivered_at.is_(None), OpsEvent.next_attempt <= now(),
+                (~OpsEvent.key.startswith('mail-ready:')) | (OpsEvent.key == activation_key),
                 OpsEvent.attempts < 8).order_by(OpsEvent.created_at).limit(10).with_for_update(skip_locked=True).all()
         for row in rows:
             row.attempts += 1
@@ -90,25 +92,52 @@ def claim_alerts():
 
 
 async def send_email(client: httpx.AsyncClient, to: str, subject: str, message: str, key: str = '') -> None:
-    headers = {'Authorization': 'Bearer ' + settings.RESEND_API_KEY}
+    headers = {'Authorization': 'Bearer ' + settings.RESEND_API_KEY, 'User-Agent': 'Aegentix-mail/1.0'}
     if key:
         headers['Idempotency-Key'] = 'aegentix/' + hashlib.sha256(key.encode()).hexdigest()
     response = await client.post('https://api.resend.com/emails', headers=headers,
-        json={'from': settings.RECOVERY_FROM, 'to': [to], 'subject': subject, 'text': message})
+        json={'from': settings.mail_sender, 'to': [to], 'subject': subject, 'text': message})
     response.raise_for_status()
+
+
+def delivery_failure(exc: httpx.HTTPError) -> str:
+    """Map provider failures to fixed operational labels. Never retain responses or addresses."""
+    if isinstance(exc, httpx.TimeoutException):
+        return 'timeout'
+    if not isinstance(exc, httpx.HTTPStatusError):
+        return 'connection'
+    status = exc.response.status_code
+    try:
+        body = exc.response.json()
+    except (ValueError, UnicodeError):
+        body = None
+    if isinstance(body, dict):
+        name, detail = body.get('name'), str(body.get('message', '')).lower()
+        if 'only send testing emails' in detail:
+            return 'test_recipient'
+        if 'domain is not verified' in detail:
+            return 'unverified_domain'
+        if 'api key is invalid' in detail:
+            return 'invalid_key'
+        if name in ('invalid_permission', 'restricted_api_key', 'suspended_api_key', 'missing_api_key',
+                    'invalid_from_address', 'rate_limit_exceeded', 'daily_quota_exceeded', 'monthly_quota_exceeded'):
+            return name
+    return f'http_{status}'
 
 
 async def deliver_alerts() -> None:
     if not settings.alert_mail_enabled and not settings.OPS_WEBHOOK_URL.startswith('https://'):
         return
+    activation_key = ''
     if settings.alert_mail_enabled:
         # One activation notice per destination, even when several workers start at once.
-        destination = bucket('mail:' + settings.OPS_ALERT_EMAIL.lower() + '/' + settings.RECOVERY_FROM)
+        destination = bucket('mail:' + settings.OPS_ALERT_EMAIL.lower() + '/' + settings.mail_sender)
+        activation_key = 'mail-ready:' + destination
         with SessionLocal.begin() as db:
-            queue_alert(db, 'mail-ready:' + destination,
+            queue_alert(db, activation_key,
                         'Aegentix alerts are enabled. This address will receive application error and usage notifications.')
-    async with httpx.AsyncClient(timeout=5, follow_redirects=False) as client:
-        for key, message in claim_alerts():
+    async with httpx.AsyncClient(timeout=12, follow_redirects=False) as client:
+        for key, message in claim_alerts(activation_key):
             try:
                 if settings.alert_mail_enabled:
                     subject = {'error': 'Aegentix application error', 'mail-ready': 'Aegentix alerts enabled'}.get(
@@ -117,8 +146,14 @@ async def deliver_alerts() -> None:
                 else:
                     response = await client.post(settings.OPS_WEBHOOK_URL, json={'text': message, 'content': message})
                     response.raise_for_status()
-            except httpx.HTTPError:
-                log.warning('alert_delivery_failed', extra={'alert_key': key})
+            except httpx.HTTPError as exc:
+                reason = delivery_failure(exc)
+                log.warning('alert_delivery_failed', extra={'alert_key': key, 'error_type': reason})
+                if key == activation_key:
+                    with SessionLocal.begin() as db:
+                        audit(db, 'system', 'ops.mail.failed.' + reason)
                 continue
             with SessionLocal.begin() as db:
                 db.query(OpsEvent).filter_by(key=key).update({'delivered_at': now()})
+                if key == activation_key:
+                    audit(db, 'system', 'ops.mail.accepted')

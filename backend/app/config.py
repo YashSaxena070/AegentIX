@@ -1,9 +1,14 @@
 """All settings come from environment variables (or backend/.env)."""
 
+from email.utils import parseaddr
+
 from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "dev-only-secret-change-me-before-deploying"
+PRODUCTION_API = 'https://aegentix-ygbu.onrender.com'
+PRODUCTION_REPO = 'YashSaxena070/AegentIX'
+PRODUCTION_MAIL_FROM = 'Aegentix <notifications@admin.aegentix.com>'
 
 
 class Settings(BaseSettings):
@@ -76,6 +81,20 @@ class Settings(BaseSettings):
         return self.APP_ENV == "production"
 
     @property
+    def is_hosted_production(self) -> bool:
+        return (self.RENDER and self.is_production and self.RENDER_GIT_BRANCH == 'main'
+                and self.RENDER_GIT_REPO_SLUG.lower() == PRODUCTION_REPO.lower()
+                and self.RENDER_EXTERNAL_URL.rstrip('/') == PRODUCTION_API
+                and self.PUBLIC_API_URL.rstrip('/') == PRODUCTION_API)
+
+    @property
+    def mail_sender(self) -> str:
+        # Only this deployment should use the owner's verified domain in place of Resend's sample.
+        if self.is_hosted_production and parseaddr(self.RECOVERY_FROM)[1].lower() == 'onboarding@resend.dev':
+            return PRODUCTION_MAIL_FROM
+        return self.RECOVERY_FROM
+
+    @property
     def recovery_mail_enabled(self) -> bool:
         return bool(self.RESEND_API_KEY and self.RECOVERY_FROM and
                     (not self.is_production or self.APP_URL.startswith("https://")))
@@ -83,6 +102,10 @@ class Settings(BaseSettings):
     @property
     def alert_mail_enabled(self) -> bool:
         return bool(self.RESEND_API_KEY and self.RECOVERY_FROM and self.OPS_ALERT_EMAIL)
+
+    @property
+    def test_mail_sender(self) -> bool:
+        return parseaddr(self.mail_sender)[1].lower().endswith('@resend.dev')
 
     @property
     def sso_enabled(self) -> bool:

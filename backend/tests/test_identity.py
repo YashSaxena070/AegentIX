@@ -149,6 +149,22 @@ def test_signin_options_fail_closed(client):
     assert client.post('/api/auth/sso/start').status_code == 503
 
 
+def test_resend_test_sender_limits_email_recovery(client, auth, monkeypatch):
+    sent = []
+    async def capture(email, link):
+        sent.append(email)
+    monkeypatch.setattr(auth_module, 'send_reset', capture)
+    monkeypatch.setattr(settings, 'RECOVERY_FROM', 'Aegentix <onboarding@resend.dev>')
+    monkeypatch.setattr(settings, 'RESEND_API_KEY', 'dummy')
+    monkeypatch.setattr(settings, 'OPS_ALERT_EMAIL', 'operator@example.com')
+    monkeypatch.setattr(settings, 'RENDER', False)
+    assert client.get('/api/auth/options').json()['email_recovery_limited'] is True
+    signup(client, 'operator@example.com')
+    for email in (CREDS['email'], 'operator@example.com'):
+        assert client.post('/api/auth/recovery/request', json={'email': email}).status_code == 202
+    assert sent == ['operator@example.com']
+
+
 def test_existing_render_spelling_and_canonical_precedence(client, monkeypatch):
     monkeypatch.delenv('OIDC_CLIENT_ID', raising=False)
     monkeypatch.setenv('OIDC_CLIEND_ID', '  fixture.apps.googleusercontent.com  ')

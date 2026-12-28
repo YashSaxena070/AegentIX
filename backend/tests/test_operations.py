@@ -9,9 +9,9 @@ from fastapi import HTTPException
 from starlette.requests import Request
 
 from app import limits, operations, usage
-from app.config import settings
+from app.config import PRODUCTION_API, PRODUCTION_MAIL_FROM, PRODUCTION_REPO, settings
 from app.db import SessionLocal
-from app.models import AuthChallenge, LoginSession, OpsEvent, RateWindow, now
+from app.models import AuditEvent, AuthChallenge, LoginSession, OpsEvent, RateWindow, now
 
 
 def test_shared_rate_reservations_and_expiry():
@@ -110,6 +110,42 @@ async def test_exception_privacy_and_email_retry(monkeypatch, caplog):
     assert len(sent) == 2 and sent[0] == sent[1] and len(confirmations) == 1
     with SessionLocal() as db:
         assert all(row.delivered_at for row in db.query(OpsEvent))
+
+
+async def test_sender_selection_and_private_activation_diagnostics(monkeypatch, caplog):
+    for name, value in dict(RECOVERY_FROM='Test <onboarding@resend.dev>', OPS_ALERT_EMAIL='operator@example.com',
+                            RESEND_API_KEY='mock-secret', APP_ENV='production', RENDER=True,
+                            RENDER_GIT_REPO_SLUG=PRODUCTION_REPO, RENDER_GIT_BRANCH='main',
+                            RENDER_EXTERNAL_URL=PRODUCTION_API, PUBLIC_API_URL=PRODUCTION_API).items():
+        monkeypatch.setattr(settings, name, value)
+    assert settings.mail_sender == PRODUCTION_MAIL_FROM and not settings.test_mail_sender
+    for name, value in [('APP_ENV', 'development'), ('RENDER_EXTERNAL_URL', 'https://preview.example.com'),
+                        ('RENDER_GIT_BRANCH', 'other'), ('RENDER_GIT_REPO_SLUG', 'test/fork')]:
+        with monkeypatch.context() as scoped:
+            scoped.setattr(settings, name, value)
+            assert settings.mail_sender == settings.RECOVERY_FROM and settings.test_mail_sender
+    calls = []
+    def respond(request):
+        calls.append(json.loads(request.content)['from'])
+        if len(calls) == 1:
+            return httpx.Response(403, json={'name': 'validation_error',
+                'message': 'The private.example.com domain is not verified. mock-secret'})
+        return httpx.Response(200, json={'id': 'sent'})
+    original = httpx.AsyncClient
+    monkeypatch.setattr(operations.httpx, 'AsyncClient', lambda **kw: original(transport=httpx.MockTransport(respond), **kw))
+    with caplog.at_level(logging.WARNING):
+        await operations.deliver_alerts()
+    assert 'mock-secret' not in caplog.text and 'private.example.com' not in caplog.text
+    with SessionLocal.begin() as db:
+        assert db.query(AuditEvent).one().action == 'ops.mail.failed.unverified_domain'
+        db.query(OpsEvent).one().next_attempt = now() - timedelta(seconds=1)
+    monkeypatch.setattr(settings, 'RECOVERY_FROM', 'custom@example.com')
+    await operations.deliver_alerts()
+    await operations.deliver_alerts()
+    assert calls == [PRODUCTION_MAIL_FROM, 'custom@example.com']
+    with SessionLocal() as db:
+        assert db.query(AuditEvent).filter_by(action='ops.mail.accepted', actor_id='system').count() == 1
+        assert db.query(OpsEvent).filter(OpsEvent.delivered_at.is_not(None)).count() == 1
 
 
 def test_expiry_removes_only_old_rows(auth):

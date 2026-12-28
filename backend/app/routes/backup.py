@@ -15,14 +15,14 @@ from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
 from app import archive, limits, operations
-from app.config import settings
+from app.config import PRODUCTION_API, PRODUCTION_REPO, settings
 
 router = APIRouter(include_in_schema=False)
 log = logging.getLogger('aegentix.backup')
-ORIGIN = 'https://aegentix-ygbu.onrender.com'
+ORIGIN = PRODUCTION_API
 PATH = '/operations/backup'
 AUDIENCE = ORIGIN + '/api' + PATH
-REPOSITORY = 'YashSaxena070/AegentIX'
+REPOSITORY = PRODUCTION_REPO
 WORKFLOW = REPOSITORY + '/.github/workflows/backup.yml@refs/heads/main'
 ISSUER = 'https://token.actions.githubusercontent.com'
 RECIPIENT = Path(__file__).resolve().parents[2] / 'backup-recipient.txt'
@@ -31,10 +31,7 @@ _key_lock = threading.Lock()
 
 def hosted() -> bool:
     # A checkout, fork, preview or self-hosted instance must never trust the production workflow.
-    return bool(settings.ACTIONS_BACKUP_ENABLED and settings.RENDER and settings.is_production
-                and settings.RENDER_GIT_REPO_SLUG.lower() == REPOSITORY.lower()
-                and settings.RENDER_GIT_BRANCH == 'main' and settings.RENDER_EXTERNAL_URL.rstrip('/') == ORIGIN
-                and settings.PUBLIC_API_URL.rstrip('/') == ORIGIN
+    return bool(settings.ACTIONS_BACKUP_ENABLED and settings.is_hosted_production
                 and re.fullmatch('[0-9a-f]{40}', settings.RENDER_GIT_COMMIT))
 
 

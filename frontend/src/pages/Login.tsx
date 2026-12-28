@@ -114,7 +114,9 @@ export default function Login() {
     login: 'Sign in to see how your agents are doing.',
     signup: 'Free to start. A demo agent is ready the moment you sign up.',
     factor: 'Enter a fresh six-digit authenticator code or one of your recovery codes.',
-    forgot: 'Request a password reset link or use a saved recovery code.',
+    forgot: options.data?.email_recovery_limited
+      ? 'Email reset is in testing and only works for the site operator. Use a saved recovery code for your account.'
+      : 'Request a password reset link or use a saved recovery code.',
     reset: 'This signs out all sessions, revokes API keys and unlinks single sign-on. Save new recovery codes after signing in.',
     callback: error ? '' : 'Please wait while we confirm your identity.',
   };
@@ -156,11 +158,13 @@ export default function Login() {
               </>}
               {options.error && <p role="status" className="small muted center">Couldn’t load sign-in options.{' '}
                 <button type="button" className="link" onClick={options.reload}>Try again</button></p>}
-              <button type="button" className="link" disabled={busy} onClick={() => change(options.data?.email_recovery ? 'forgot' : 'reset')}>Forgot password?</button>
+              <button type="button" className="link" disabled={busy} onClick={() => change(options.data?.email_recovery && !options.data.email_recovery_limited ? 'forgot' : 'reset')}>Forgot password?</button>
             </>}
             {mode === 'forgot' && <button type="button" className="link" disabled={busy} onClick={() => change('reset')}>Use a recovery code</button>}
             {mode === 'reset' && !resetToken && options.data?.email_recovery &&
-              <button type="button" className="link" disabled={busy} onClick={() => change('forgot')}>Email me a reset link</button>}
+              <button type="button" className="link" disabled={busy} onClick={() => change('forgot')}>
+                {options.data.email_recovery_limited ? 'Operator email reset (test only)' : 'Email me a reset link'}
+              </button>}
             {mode === 'reset' && !resetToken && options.data?.email_recovery === false &&
               <p className="small muted center">Email reset is unavailable. Enter a recovery code you saved in Security.</p>}
             {(mode !== 'callback' || error) && <p className="center small muted">

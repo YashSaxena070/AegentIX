@@ -63,6 +63,8 @@ def options():
     available = {'sso': settings.sso_enabled, 'email_recovery': settings.recovery_mail_enabled}
     if settings.sso_enabled and settings.OIDC_ISSUER == 'https://accounts.google.com':
         available['sso_provider'] = 'google'
+    if settings.recovery_mail_enabled and settings.test_mail_sender:
+        available['email_recovery_limited'] = True
     return available
 
 
@@ -209,6 +211,10 @@ async def send_reset(email: str, link: str) -> None:
 
 async def prepare_reset(email: str) -> None:
     if not settings.recovery_mail_enabled:
+        return
+    # The Resend test sender is only usable by the provider account owner. Avoid sending
+    # customer data to a test integration or generating a link that cannot be delivered.
+    if settings.test_mail_sender and email != settings.OPS_ALERT_EMAIL.lower():
         return
     with SessionLocal.begin() as db:
         user = db.query(User).filter_by(email=email).with_for_update().first()

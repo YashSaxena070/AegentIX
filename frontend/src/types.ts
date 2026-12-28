@@ -44,7 +44,7 @@ export type AccessRole = ReportRole | 'admin';
 export interface Organization { id: string; name: string; role: 'owner' | AccessRole }
 export interface OrgDetail { members: Organization[]; agents: {id: string; name: string}[] }
 export interface SignInOptions {
-  sso: boolean; sso_provider?: 'google'; email_recovery: boolean;
+  sso: boolean; sso_provider?: 'google'; email_recovery: boolean; email_recovery_limited?: boolean;
 }
 
 export interface SecurityState extends SignInOptions {

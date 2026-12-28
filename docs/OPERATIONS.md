@@ -27,6 +27,12 @@ In Render, open **AegentIX → Environment**. Check that the service URL is `htt
 
 The signed hosted backup job reports missing Google and mail setting names in private workflow logs. The **Production health** workflow checks the independent GitHub mail secrets on pushes. Presence checks alone cannot confirm that the providers accept the credentials.
 
+### Production sender
+
+For the production AegentIX service use `RECOVERY_FROM=Aegentix <notifications@admin.aegentix.com>`. The original Render deployment selects this verified-domain sender when the configured address is still `onboarding@resend.dev`. Any other explicit sender takes priority. Preview and self-hosted installations must configure a sender for their own domain. With a Resend test sender, email recovery is limited to the operator and Resend requires the recipient to be the Resend account owner. Users should save recovery codes.
+
+To diagnose activation, query `SELECT action, created_at FROM audit_events WHERE actor_id='system' AND action LIKE 'ops.mail.%' ORDER BY created_at DESC LIMIT 5`. An accepted message has reached the provider. Check the provider dashboard for delivery or bounce status. Failure events contain a fixed category or HTTP status only. A change of sender or recipient starts a new activation and suppresses retries for the previous one.
+
 ## Shared limits and alerts
 
 All instances share PostgreSQL rate windows and model cooldowns. The reverse proxy must overwrite the client-address header. Set `TRUSTED_PROXY_CIDRS` to the actual trusted proxy network for non-Render deployments. Avoid trusting arbitrary forwarded headers. The bundled nginx overwrites `X-Real-IP`. The Render adapter uses the edge address on requests forwarded through its private proxy.
