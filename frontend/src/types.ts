@@ -43,8 +43,12 @@ export type ReportRole = 'viewer' | 'reviewer';
 export type AccessRole = ReportRole | 'admin';
 export interface Organization { id: string; name: string; role: 'owner' | AccessRole }
 export interface OrgDetail { members: Organization[]; agents: {id: string; name: string}[] }
-export interface SecurityState {
-  mfa: boolean; codes_left: number; sso: boolean; sso_linked: boolean; email_recovery: boolean;
+export interface SignInOptions {
+  sso: boolean; sso_provider?: 'google'; email_recovery: boolean;
+}
+
+export interface SecurityState extends SignInOptions {
+  mfa: boolean; codes_left: number; sso_linked: boolean;
 }
 export interface SignInRecord {
   id: string; method: string; created_at: string; expires_at: string; current: boolean;

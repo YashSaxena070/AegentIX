@@ -29,6 +29,13 @@ def prepare(expected, target):
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / 'index'))
         git('read-tree', expected, env=env)
         git('restore', '--staged', '--source=' + target, '--', *APP_PATHS, env=env)
+        # Run the release's own tests, including only features present in that revision.
+        if git('ls-tree', target, 'backend/tests'):
+            git('restore', '--staged', '--source=' + target, '--', 'backend/tests', env=env)
+        # The current restore CLI still needs its standalone archive library on pre-hosted releases.
+        library = 'backend/app/archive.py'
+        if git('ls-tree', expected, library) and not git('ls-tree', target, library):
+            git('restore', '--staged', '--source=' + expected, '--', library, env=env)
         tree = git('write-tree', env=env)
         if tree == git('rev-parse', expected + '^{tree}'):
             raise ValueError('There are no application changes to roll back.')

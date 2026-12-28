@@ -27,6 +27,18 @@ jobs:
       - name: Check production availability
         if: github.event_name != 'push'
         run: python3 scripts/check_production.py --attempts 3 --delay 25
+      - name: Check independent outage mail settings
+        if: github.event_name == 'push' && always()
+        env:
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RECOVERY_FROM: ${{ secrets.RECOVERY_FROM }}
+          OPS_ALERT_EMAIL: ${{ secrets.OPS_ALERT_EMAIL }}
+        run: |
+          for name in RESEND_API_KEY RECOVERY_FROM OPS_ALERT_EMAIL; do
+            if [[ -z "${!name}" ]]; then
+              echo "::warning::Missing GitHub Actions secret for independent outage mail: $name"
+            fi
+          done
       - name: Alert the operator
         if: failure()
         env:

@@ -98,8 +98,10 @@ export default function Security() {
           {state.email_recovery ? ' Email reset links are also available.' : ' Email recovery is unavailable.'}</p></div>
         <button className="secondary" onClick={() => select('codes')}>{state.codes_left ? 'Replace codes' : 'Generate recovery codes'}</button></div>
       {(state.sso || state.sso_linked) && <div className="account-row"><div><h3>Single sign-on</h3>
-        <p className="muted">{state.sso_linked ? 'Your identity is linked.' : 'Connect your work identity to sign in with SSO.'}</p></div>
-        <button className="secondary" onClick={() => select(state.sso_linked ? 'unlink' : 'link')}>{state.sso_linked ? 'Disconnect' : 'Connect'}</button></div>}
+        <p className="muted">{state.sso_linked ? 'Your identity is linked.' : state.sso_provider === 'google' ? 'Use a Google account with the same verified email address.' : 'Connect your work identity to sign in with SSO.'}</p></div>
+        <button className="secondary" onClick={() => select(state.sso_linked ? 'unlink' : 'link')}>
+          {state.sso_linked ? 'Disconnect' : state.sso_provider === 'google' ? 'Connect Google' : 'Connect'}
+        </button></div>}
     </section>}
     <section className="card stack"><div className="account-row"><div><h3>Active sessions</h3>
       <p className="muted">Ending sessions leaves <Link to="/settings">API keys</Link> active.</p></div>

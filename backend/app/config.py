@@ -1,6 +1,6 @@
 """All settings come from environment variables (or backend/.env)."""
 
-from pydantic import Field, field_validator
+from pydantic import AliasChoices, Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEV_SECRET = "dev-only-secret-change-me-before-deploying"
@@ -18,12 +18,17 @@ class Settings(BaseSettings):
     RECOVERY_FROM: str = ""
     RESEND_API_KEY: str = ""
     OIDC_ISSUER: str = "https://accounts.google.com"
-    OIDC_CLIENT_ID: str = ""
+    # Accept the existing Render spelling during migration. The canonical name takes precedence.
+    OIDC_CLIENT_ID: str = Field(default="", validation_alias=AliasChoices("OIDC_CLIENT_ID", "OIDC_CLIEND_ID"))
     OIDC_CLIENT_SECRET: str = ""
     OPS_WEBHOOK_URL: str = ""
     OPS_ALERT_EMAIL: str = ""
     RENDER: bool = False
     RENDER_GIT_COMMIT: str = ""
+    RENDER_GIT_REPO_SLUG: str = ""
+    RENDER_GIT_BRANCH: str = ""
+    RENDER_EXTERNAL_URL: str = ""
+    ACTIONS_BACKUP_ENABLED: bool = True
     TRUSTED_PROXY_CIDRS: str = "127.0.0.1/32,::1/128"
 
     # Comma-separated list of frontend origins allowed to call the API.
@@ -83,6 +88,23 @@ class Settings(BaseSettings):
     def sso_enabled(self) -> bool:
         return bool(self.OIDC_ISSUER.startswith("https://") and self.OIDC_CLIENT_ID and self.OIDC_CLIENT_SECRET
                     and (not self.is_production or self.APP_URL.startswith("https://")))
+
+    @field_validator('OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'OIDC_ISSUER', 'APP_URL',
+                     'RESEND_API_KEY', 'RECOVERY_FROM', 'OPS_ALERT_EMAIL')
+    @classmethod
+    def trim_provider_settings(cls, value: str) -> str:
+        return value.strip()
+
+    @property
+    def missing_integration_settings(self) -> list[str]:
+        """For private deployment diagnostics only. Never expose values or user data."""
+        missing = [name for name in ('OIDC_CLIENT_ID', 'OIDC_CLIENT_SECRET', 'RESEND_API_KEY',
+                                     'RECOVERY_FROM', 'OPS_ALERT_EMAIL') if not getattr(self, name)]
+        if self.is_production and not self.APP_URL.startswith('https://'):
+            missing.append('APP_URL')
+        if not self.OIDC_ISSUER.startswith('https://'):
+            missing.append('OIDC_ISSUER')
+        return missing
 
     @field_validator("DATABASE_URL")
     @classmethod

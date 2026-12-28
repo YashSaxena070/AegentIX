@@ -15,7 +15,8 @@ if os.environ.get('TEST_DATABASE_URL'):
         raise RuntimeError('TEST_DATABASE_URL must be a disposable local database ending in _tests.')
 os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_db_file}")
 os.environ["LLM_API_KEY"] = "test-key"
-for name in ("OPS_WEBHOOK_URL", "OPS_ALERT_EMAIL", "RESEND_API_KEY", "RECOVERY_FROM", "OIDC_CLIENT_SECRET", "OIDC_CLIENT_ID"):
+for name in ("OPS_WEBHOOK_URL", "OPS_ALERT_EMAIL", "RESEND_API_KEY", "RECOVERY_FROM", "OIDC_CLIENT_SECRET",
+             "OIDC_CLIENT_ID", "OIDC_CLIEND_ID"):
     os.environ[name] = ""
 
 import pytest  # noqa: E402

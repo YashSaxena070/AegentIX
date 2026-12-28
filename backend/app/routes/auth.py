@@ -60,7 +60,10 @@ class SessionOut(Out):
 
 @router.get('/auth/options')
 def options():
-    return {'sso': settings.sso_enabled, 'email_recovery': settings.recovery_mail_enabled}
+    available = {'sso': settings.sso_enabled, 'email_recovery': settings.recovery_mail_enabled}
+    if settings.sso_enabled and settings.OIDC_ISSUER == 'https://accounts.google.com':
+        available['sso_provider'] = 'google'
+    return available
 
 
 @router.post('/auth/signup', response_model=TokenOut, status_code=201)

@@ -17,7 +17,7 @@ from sqlalchemy import text
 from app.config import settings
 from app.db import SessionLocal
 from app import operations
-from app.routes import agents, auth, runs, sandbox, tests, usage, monitoring, members, organizations, sso
+from app.routes import agents, auth, backup, runs, sandbox, tests, usage, monitoring, members, organizations, sso
 from app.runner import worker_loop
 
 log = logging.getLogger('aegentix.http')
@@ -71,7 +71,7 @@ app.add_middleware(
     expose_headers=["Retry-After", "X-Request-ID"],
 )
 
-for module in (auth, agents, tests, runs, sandbox, usage, monitoring, members, organizations, sso):
+for module in (auth, agents, tests, runs, sandbox, usage, monitoring, members, organizations, sso, backup):
     app.include_router(module.router, prefix="/api")
 
 

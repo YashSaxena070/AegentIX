@@ -2,7 +2,7 @@
 import type {
   Agent, AgentDetail, ApiKey, Comparison, JudgeStats, Result, Rule, Run, RunDetail, TestCase, TestInput, Usage, User,
   Diagnosis, MonitoringReport, Policy, ReportMember, ReportRole, Version, VersionInput,
-  AccessRole, AuditEntry, Organization, OrgDetail, SecurityState, SignInRecord,
+  AccessRole, AuditEntry, Organization, OrgDetail, SecurityState, SignInOptions, SignInRecord,
 } from './types';
 
 // In development Vite forwards /api to the local backend (see vite.config.ts).
@@ -74,7 +74,7 @@ const anonymous = <T>(path: string, body: unknown) => request<T>('POST', '/auth/
 export const api = {
   signup: (name: string, email: string, password: string) => anonymous<Session>('signup', { name, email, password }),
   login: (email: string, password: string, code = '') => anonymous<Session>('login', { email, password, code }),
-  options: () => get<{sso: boolean; email_recovery: boolean}>('/auth/options'),
+  options: () => get<SignInOptions>('/auth/options'),
   logout: () => post<void>('/auth/logout'),
   security: () => get<SecurityState>('/auth/security'),
   sessions: () => get<SignInRecord[]>('/auth/sessions'),

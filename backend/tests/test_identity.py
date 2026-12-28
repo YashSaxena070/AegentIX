@@ -11,7 +11,7 @@ import pyotp
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from app.config import settings
+from app.config import Settings, settings
 from app.db import SessionLocal
 from app.models import AccountSecurity, AuthChallenge, LoginSession, now
 from app.routes import auth as auth_module, sso
@@ -147,6 +147,26 @@ async def test_email_link_expires_is_single_use_and_preserves_mfa(client, auth, 
 def test_signin_options_fail_closed(client):
     assert client.get('/api/auth/options').json() == {'sso': False, 'email_recovery': False}
     assert client.post('/api/auth/sso/start').status_code == 503
+
+
+def test_existing_render_spelling_and_canonical_precedence(client, monkeypatch):
+    monkeypatch.delenv('OIDC_CLIENT_ID', raising=False)
+    monkeypatch.setenv('OIDC_CLIEND_ID', '  fixture.apps.googleusercontent.com  ')
+    config = dict(_env_file=None, APP_ENV='production', APP_URL=' https://aegentix.vercel.app ',
+                  OIDC_ISSUER='https://accounts.google.com', OIDC_CLIENT_SECRET='test-secret',
+                  RESEND_API_KEY='fixture', RECOVERY_FROM='support@example.com', OPS_ALERT_EMAIL='ops@example.com')
+    deployed = Settings(**config)
+    assert deployed.OIDC_CLIENT_ID == 'fixture.apps.googleusercontent.com'
+    assert deployed.sso_enabled and deployed.alert_mail_enabled and deployed.recovery_mail_enabled
+    assert deployed.missing_integration_settings == []
+    monkeypatch.setattr(auth_module, 'settings', deployed)
+    assert client.get('/api/auth/options').json() == {'sso': True, 'sso_provider': 'google', 'email_recovery': True}
+    monkeypatch.setenv('OIDC_CLIENT_ID', 'canonical')
+    assert Settings(**config).OIDC_CLIENT_ID == 'canonical'
+    monkeypatch.setenv('OIDC_CLIENT_ID', '  ')
+    deployed = Settings(**{**config, 'RECOVERY_FROM': '  '})
+    assert not (deployed.sso_enabled or deployed.alert_mail_enabled or deployed.recovery_mail_enabled)
+    assert deployed.missing_integration_settings == ['OIDC_CLIENT_ID', 'RECOVERY_FROM']
 
 
 @pytest.fixture

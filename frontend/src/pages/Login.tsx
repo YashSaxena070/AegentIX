@@ -35,6 +35,13 @@ export default function Login() {
   const handled = useRef(false);
 
   useEffect(() => {
+    if (mode !== 'login' && mode !== 'forgot' && mode !== 'reset') return;
+    const refresh = options.poll;
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [mode, options.poll]);
+
+  useEffect(() => {
     if (handled.current || (!resetToken && mode !== 'callback')) return;
     handled.current = true;
     window.history.replaceState(window.history.state, '', '/login');
@@ -141,12 +148,21 @@ export default function Login() {
             <ErrorText message={error} />
             {mode !== 'callback' && <button className="primary wide" disabled={busy}>{busy ? 'Please wait…' : labels[mode]}</button>}
             {mode === 'login' && <>
-              {options.data?.sso && <button type="button" className="secondary wide" disabled={busy} onClick={sso}>Sign in with SSO</button>}
+              {options.data?.sso && <>
+                <button type="button" className="secondary wide" disabled={busy} onClick={sso}>
+                  {options.data.sso_provider === 'google' ? 'Sign in with Google' : 'Sign in with SSO'}
+                </button>
+                <p className="small muted center">First time? Sign in with your password, then connect {options.data.sso_provider === 'google' ? 'Google' : 'SSO'} in Security.</p>
+              </>}
+              {options.error && <p role="status" className="small muted center">Couldn’t load sign-in options.{' '}
+                <button type="button" className="link" onClick={options.reload}>Try again</button></p>}
               <button type="button" className="link" disabled={busy} onClick={() => change(options.data?.email_recovery ? 'forgot' : 'reset')}>Forgot password?</button>
             </>}
             {mode === 'forgot' && <button type="button" className="link" disabled={busy} onClick={() => change('reset')}>Use a recovery code</button>}
             {mode === 'reset' && !resetToken && options.data?.email_recovery &&
               <button type="button" className="link" disabled={busy} onClick={() => change('forgot')}>Email me a reset link</button>}
+            {mode === 'reset' && !resetToken && options.data?.email_recovery === false &&
+              <p className="small muted center">Email reset is unavailable. Enter a recovery code you saved in Security.</p>}
             {(mode !== 'callback' || error) && <p className="center small muted">
               {mode === 'login' ? 'New here? ' : mode === 'signup' ? 'Already have an account? ' : ''}
               <button type="button" className="link" disabled={busy} onClick={() => change(mode === 'login' ? 'signup' : 'login')}>
